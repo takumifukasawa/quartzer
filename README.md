@@ -9,6 +9,16 @@ npm run dev          # http://127.0.0.1:5210/
 
 本番ビルドは `npm run build` → `npm run preview`（<http://127.0.0.1:5211/>）。Node.js 22 以上と、Chrome などの Chromium 系ブラウザを使う。Safari と Firefox では確認していない。
 
+### デスクトップ版
+
+```sh
+npm run desktop      # ビルドして Electron で開く（初回は Electron 本体を取得する）
+```
+
+開く、保存（Cmd+S）、別名で保存（Shift+Cmd+S）が実ファイルになる。ほかのプログラムがファイルを書き換えると画面に取り込まれ、Cmd+Z 1 回で戻せる。未保存の編集があるときは、どちらを残すか尋ねる。閉じても未保存の編集は残り、次に開いたときに続きから始まる。
+
+画面を開発しながら使うときは、`npm run dev` を動かしたまま別のターミナルで `npm run desktop:dev`。
+
 ## SE を作る
 
 1. 開始画面で **One-shot** を選ぶ。500 ms のクリップが 1 つある。
@@ -25,10 +35,44 @@ npm run dev          # http://127.0.0.1:5210/
 2. アレンジのクリップを選び、**Piano roll** タブで打ち込む。下端の棒がベロシティ。
 3. Cmd+D でクリップを後ろに複製する（Alt を押しながらドラッグでも複製）。ルーラーの上の帯をドラッグしてループ範囲を決める。
 4. 規則で作るときは右の **Add pattern**（音階と Seed からノートを作る）と **Add humanize**（ベロシティとタイミングの揺れ、アクセント、スウィング）。手で直したノートは自動でロックされ、Seed を変えても残る。**Bake** で普通のノートに変わる。
-5. **Devices** で Filter / Drive / Delay / Reverb を足し、**Automation** でダブルクリックして点を置く。**Mixer** で音量、パン、Mute、Solo。
+5. **Devices** の **Add device** でエフェクトを足し、**Automation** でダブルクリックして点を置く。**Mixer** で音量、パン、Mute、Solo。
 6. **Export** → **Loop range** → **Seamless loop**。**Stems** を選ぶとトラックごとの WAV になる。**Play seam** で末尾と先頭のつなぎ目を聴く。
 
-ノブとフェーダーは上下のドラッグ、数値は左右のドラッグかクリックして入力。どれもダブルクリックで初期値。主なキー: Space 再生/停止、Cmd+Z / Shift+Cmd+Z、Delete、Cmd+D 複製、Cmd+A ノートを全選択、矢印でノート移動、Cmd+S で JSON 保存。グリッドへの吸着は Cmd を押している間だけ外れる。
+### ドラム
+
+**Loop** の Drums トラックか、アレンジの上の **Add drums** で足したトラックには、合成で鳴らすドラムのキットが付く。ピアノロールの鍵盤に音の名前が出る（C2 Kick、D2 Snare、D♯2 Clap、F♯2 Closed hat、A♯2 Open hat など。General MIDI の配置）。名前の無い鍵盤は鳴らない。ノートの長さは音に影響せず、Closed hat は鳴っている Open hat を止める。
+
+**Devices** タブの **Kit** で 808、909、Acoustic、Lo-fi、Console を切り替える。パッドを押すと音が鳴り、その音の高さ、長さ、明るさ、音量のノブが出る。ノブはキットからの差なので、キットを替えても残る。既存のトラックは **Add device** → **Drums** でシンセと入れ替えられる。
+
+リズムは規則でも作れる。ドラムのトラックのクリップを選び、右の **Add beat** を押す（ほかのトラックでは **Add pattern** が出る）。**Style** で 9 種類の型（House、Techno、Breakbeat、Boom bap、Trap、Rock、Drum and bass、Half-time、Bossa nova）を選ぶ。右に出る BPM は目安で、曲のテンポは変わらない。**Density** は飾りの音の量で、型の軸になる音は 0 でも残る。**Change** は小節ごとの違い、**Fill** は何小節ごとにフィルを入れるか（次の小節の頭に Crash が付く）、**Swing** は裏の 16 分の遅れ。人が叩いたような揺れは **Add humanize** を重ねる。手で直した音と消した音は、Seed や Style を変えても残る。
+
+ノブとフェーダーは上下のドラッグ、数値は左右のドラッグかクリックして入力。どれもダブルクリックで初期値。主なキー: Space 再生/停止、Cmd+Z / Shift+Cmd+Z、Delete、Cmd+D 複製、Cmd+C / X / V、B ピアノロールの鉛筆、Cmd+A ノートを全選択、矢印でノート移動、Cmd+S で JSON 保存。グリッドへの吸着は Cmd を押している間だけ外れる。
+
+コピーとカットの対象は、ピアノロールでノートを選んでいればノート、そうでなければクリップになる。貼る位置は再生の開始位置（目盛りをクリックして決める）。ノートは選択中のクリップに入り、開始位置がクリップの外なら先頭に入る。続けて貼ると後ろに並ぶ。クリップは選択中のトラックに入り、開始位置にほかのクリップがあればその後ろに入る。
+
+ピアノロールの上の目盛りはクリップの先頭から数えた「小節.拍.16 分」で、広げるほど細かい番号が出る。左端の `1/16` などは縦線 1 マスの長さで、Grid の設定に従う（詰まって見えない縮尺では粗くなる）。横の縮尺は Cmd か Alt + ホイール、またはトラックパッドのピンチで、ポインターの位置を中心に変わる（アレンジも同じ）。目盛りの上のバーは表示中の範囲で、両端のドラッグで縮尺、中央のドラッグで位置を変える。**Fit** かバーのダブルクリックでクリップ全体に戻る。
+
+### シンセの音色
+
+トラックを選び、**Devices** タブのシンセの見出しの横にあるメニューから、用途別の音色（Bass、Lead、Keys & pluck、Pad、Game SFX）を選ぶ。選ぶと試しに 1 音鳴り、シンセのノブが全部その音色の値になる。エフェクト、オートメーション、ノートは変わらない。その後にノブを動かすと表示は **Custom** になる。**Default** で最初の設定に戻る。
+
+## エフェクト
+
+トラックを選び、下の **Devices** タブ → **Add device** で 1 つずつ、**Add chain** で用途別の組み合わせを足す。チェーンは足した後は普通のデバイスになり、1 つずつ直せる。Cmd+Z 1 回で全部外れる。
+
+| 分類        | エフェクト                                      |
+| ----------- | ----------------------------------------------- |
+| Filter & EQ | Filter, EQ, Auto Filter, Vowel, Resonator       |
+| Dynamics    | Compressor, Limiter, Gate, Transient            |
+| Distortion  | Drive, Bitcrusher, Shaper                       |
+| Modulation  | Chorus, Flanger, Phaser, Tremolo / Pan, Vibrato |
+| Pitch       | Pitch Shifter, Freq Shifter, Ring Mod           |
+| Space       | Delay, Reverb, Ping Pong                        |
+| Stereo      | Widener, Utility                                |
+
+チェーン: Underwater, Cave, Small room, Far away, Behind a wall / Radio, Robot, Monster, Old console / Big impact, Short and tight, Sci-fi weapon / Spell, Dream, Curse / Worn tape, Dense and even, Wobble bass。
+
+ループ再生とループの書き出しでは、周期で動くエフェクトの Rate を、ループ長に整数回収まる値へ丸める（継ぎ目を作らないため）。Rate がノブの値と少し変わる。
 
 ## Claude Code から編集する
 
@@ -61,8 +105,8 @@ npm run quartzer -- render song.quartzer.json --range loop # 長さ、ピーク�
 ## 実装済み
 
 - トラック、クリップ（小節 / 秒）、ピアノロール、ベロシティ、クリップ複製、ループ、Mute / Solo、ミキサー、オートメーション
-- 8 ボイスのシンセ、Filter / Drive / Delay / Reverb
-- 規則による生成: 4 候補（Seed、範囲、固定、採用、保存）、パターン、ヒューマナイズ、Bake
+- シンセ（音色プリセット 23 種）、合成のドラム（13 音、5 キット）、Filter / Drive / Delay / Reverb
+- 規則による生成: 4 候補（Seed、範囲、固定、採用、保存）、パターン、ドラムのリズム（9 種類の型）、ヒューマナイズ、Bake
 - WAV（16 / 24 bit、48 / 44.1 kHz、ミックス / ステム / クリップ / 候補一括）。書き出し結果の波形、長さ、ピーク、無音、クリップの検出
 - 自動保存（IndexedDB）、JSON の保存と読み込み、別タブや別ファイルとの競合表示、Undo / Redo
 - CLI（取得、検証、dry-run、適用、差分、書き出し）と画面での編集ファイルの採用

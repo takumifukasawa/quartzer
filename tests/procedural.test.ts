@@ -162,3 +162,42 @@ it('a tempo change keeps the length of clips in seconds', () => {
   const q = edit(p, { op: 'tempo.set', bpm: 60 });
   expect(resolveEvents(q)).toEqual(resolveEvents(p));
 });
+
+describe('copies of clips with rules', () => {
+  const rules = () =>
+    edit(
+      project('loop'),
+      { op: 'pattern.add', id: 'pat', clipId: 'lead-1', seed: 3 },
+      { op: 'humanize.add', id: 'hum', clipId: 'lead-1', seed: 5 },
+    );
+
+  it('sound like the original, also a copy of a copy without the original', () => {
+    const p = edit(rules(), { op: 'clip.duplicate', clipId: 'lead-1', id: 'two' });
+    const original = notes(p, 'lead-1');
+    expect(original.length).toBeGreaterThan(4);
+    expect(notes(p, 'two')).toEqual(original);
+    const alone = edit(p, { op: 'clip.remove', clipId: 'lead-1' });
+    const third = edit(alone, { op: 'clip.duplicate', clipId: 'two', id: 'three' });
+    expect(notes(third, 'three')).toEqual(original);
+  });
+
+  it('go their own way with another seed', () => {
+    const p = edit(rules(), { op: 'clip.duplicate', clipId: 'lead-1', id: 'two' });
+    const copy = p.generators.find((g) => g.type === 'pattern' && g.clipId === 'two')!;
+    const reseeded = edit(p, { op: 'generator.update', generatorId: copy.id, seed: 99 });
+    expect(notes(reseeded, 'two')).not.toEqual(notes(reseeded, 'lead-1'));
+    expect(notes(reseeded, 'lead-1')).toEqual(notes(p, 'lead-1'));
+  });
+
+  it('leave the notes of projects made before as they were', () => {
+    // written down from the version before `stream` existed
+    const p = edit(project('loop'), { op: 'pattern.add', id: 'pat', clipId: 'lead-1', seed: 3 });
+    expect(
+      notes(p, 'lead-1')
+        .map((n) => `${n.id}:${n.pitch}`)
+        .join(' '),
+    ).toBe(
+      'step-1:72 step-2:69 step-3:62 step-6:69 step-7:69 step-8:72 step-9:67 step-10:62 step-11:62 step-12:62 step-13:69 step-15:74 step-16:64 step-17:69 step-18:69 step-19:74 step-20:67 step-21:67 step-22:67 step-23:72 step-24:72 step-25:64 step-26:64 step-27:69 step-29:64 step-31:62',
+    );
+  });
+});

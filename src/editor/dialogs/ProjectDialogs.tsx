@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Template } from '../../commands/templates.ts';
-import type { StoredEntry } from '../../platform/types.ts';
+import type { DiskFile, ProjectFiles, StoredEntry } from '../../platform/types.ts';
 import type { Problem } from '../../project/problems.ts';
 import type { Project } from '../../project/schema.ts';
 import { parseProject } from '../../project/validate.ts';
 import { useApp } from '../app.ts';
 import { Button, Dialog } from '../kit/index.tsx';
+import { sameProject } from '../store/file-link.ts';
 import { useValue } from '../store/view.ts';
 import { ProblemList } from './ProblemList.tsx';
 
@@ -46,7 +47,8 @@ export function OpenDialog({ first }: { first: boolean }) {
   const { platform, view, session } = app;
   const [entries, setEntries] = useState<StoredEntry[] | null>(null);
   const [problems, setProblems] = useState<Problem[]>([]);
-  const [pending, setPending] = useState<Project | null>(null);
+  const [pending, setPending] = useState<{ project: Project; disk?: DiskFile } | null>(null);
+  const place = app.file ? 'on this computer' : 'in this browser';
   useEffect(() => {
     platform.list().then(setEntries, () => setEntries([]));
   }, [platform]);
@@ -56,15 +58,19 @@ export function OpenDialog({ first }: { first: boolean }) {
 
   const openFile = async () => {
     setProblems([]);
-    const file = await platform.openText('.json,application/json');
+    const disk = platform.files && (await platform.files.choose());
+    const file = platform.files ? disk : await platform.openText('.json,application/json');
     if (!file) return;
+    const from = disk ? { disk } : {};
     const result = parseProject(file.text);
     if (!result.ok) return setProblems(result.problems);
     const stored = await platform.load(result.value.id);
     const live = !first && current.id === result.value.id ? current : stored?.project;
+    if (live && (await isInItsFile(live, platform.files)))
+      return app.open(result.value, 'file', disk ?? undefined);
     // the same project in another state: ask before one replaces the other
-    if (live && JSON.stringify(live) !== JSON.stringify(result.value)) setPending(result.value);
-    else await app.open(result.value, 'file');
+    if (live && !sameProject(live, result.value)) setPending({ project: result.value, ...from });
+    else await app.open(result.value, 'file', disk ?? undefined);
   };
   const openStored = async (id: string) => {
     const stored = await platform.load(id);
@@ -77,9 +83,9 @@ export function OpenDialog({ first }: { first: boolean }) {
   if (pending)
     return (
       <ConflictDialog
-        file={pending}
+        file={pending.project}
         onCancel={() => setPending(null)}
-        onReplace={() => void app.open(pending, 'file')}
+        onReplace={() => void app.open(pending.project, 'file', pending.disk)}
       />
     );
   return (
@@ -93,7 +99,7 @@ export function OpenDialog({ first }: { first: boolean }) {
       }
     >
       {problems.length > 0 && <ProblemList problems={problems} />}
-      <ul className="recent" aria-label="Projects in this browser">
+      <ul className="recent" aria-label={`Projects ${place}`}>
         {entries?.map((e) => (
           <li key={e.id}>
             <button type="button" onClick={() => void openStored(e.id).catch(fail)}>
@@ -102,10 +108,17 @@ export function OpenDialog({ first }: { first: boolean }) {
             </button>
           </li>
         ))}
-        {entries?.length === 0 && <li className="note-text">No projects in this browser yet.</li>}
+        {entries?.length === 0 && <li className="note-text">No projects {place} yet.</li>}
       </ul>
     </Dialog>
   );
+}
+
+/** The copy kept by the app has nothing that its own file lacks, so another file may replace it. */
+async function isInItsFile(kept: Project, files: ProjectFiles | undefined): Promise<boolean> {
+  const own = await files?.recall(kept.id);
+  const parsed = own && parseProject(own.text);
+  return Boolean(parsed?.ok && sameProject(parsed.value, kept));
 }
 
 function ConflictDialog(p: { file: Project; onCancel: () => void; onReplace: () => void }) {
@@ -119,16 +132,19 @@ function ConflictDialog(p: { file: Project; onCancel: () => void; onReplace: () 
       void platform.load(p.file.id).then((s) => setMine(s?.project ?? null));
   }, [platform, now.id, p.file.id]);
   const open = now.id === p.file.id;
+  const here = app.file ? 'your unsaved copy' : 'this browser';
   return (
     <Dialog
-      title="The file differs from this browser"
+      title={`The file differs from ${here}`}
       onClose={p.onCancel}
       footer={
         <>
-          <Button onClick={p.onCancel}>Keep this browser’s</Button>
+          <Button onClick={p.onCancel}>
+            {app.file ? 'Keep the unsaved copy' : 'Keep this browser’s'}
+          </Button>
           {open && (
-            <Button onClick={() => void app.saveJson().then(() => setSaved(true))}>
-              {saved ? 'Saved' : 'Save this browser’s as JSON'}
+            <Button onClick={() => void app.saveAs().then(() => setSaved(true))}>
+              {saved ? 'Saved' : app.file ? 'Save it as…' : 'Save this browser’s as JSON'}
             </Button>
           )}
           <Button variant="primary" onClick={p.onReplace}>
@@ -138,11 +154,11 @@ function ConflictDialog(p: { file: Project; onCancel: () => void; onReplace: () 
       }
     >
       <p>
-        “{p.file.name}” is also kept in this browser. Opening the file replaces that copy, and its
-        undo history is lost.
+        “{p.file.name}” is also kept {app.file ? 'on this computer' : 'in this browser'}. Opening
+        the file replaces that copy, and its undo history is lost.
       </p>
       <dl className="facts">
-        <dt>This browser</dt>
+        <dt>{app.file ? 'Unsaved copy' : 'This browser'}</dt>
         <dd>{mine ? `revision ${mine.revision}` : '…'}</dd>
         <dt>The file</dt>
         <dd>revision {p.file.revision}</dd>
@@ -161,7 +177,7 @@ export function StorageConflict() {
       title="This project was changed in another tab"
       footer={
         <>
-          <Button onClick={() => void app.saveJson()}>Save this tab’s as JSON</Button>
+          <Button onClick={() => void app.saveAs()}>Save this tab’s as JSON</Button>
           <Button onClick={() => void app.open(other.project, 'storage')}>Use the other</Button>
           <Button variant="primary" onClick={app.autosave.overwrite}>
             Keep this tab’s

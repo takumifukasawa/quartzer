@@ -7,6 +7,7 @@ import { secondsToTicks, ticksToSeconds, TICKS_PER_BAR } from '../../project/tim
 import { secondsToWholeTicks, useApp, useProject, useView } from '../app.ts';
 import { type DragMove, startDrag } from '../kit/drag.ts';
 import { Button, Select } from '../kit/index.tsx';
+import { useWheelZoom } from '../kit/wheel-zoom.ts';
 import { Playhead } from '../Playhead.tsx';
 import {
   freeStart,
@@ -63,17 +64,14 @@ export function Arrange() {
     },
     [view],
   );
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const wheel = (e: WheelEvent) => {
-      if (!e.metaKey && !e.ctrlKey) return;
-      e.preventDefault();
-      zoomAt(view.get().zoom * Math.exp(-e.deltaY * 0.005), e.clientX);
-    };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, [view, zoomAt]);
+  useWheelZoom(scroller, (factor, clientX) => zoomAt(view.get().zoom * factor, clientX));
+
+  const addTrack = (instrument: 'synth' | 'drums', name: string) => {
+    const before = new Set(project.tracks.map((t) => t.id));
+    session.run('Add track', [{ op: 'track.add', name, instrument }]);
+    const added = session.current().tracks.find((t) => !before.has(t.id));
+    if (added) view.set({ trackId: added.id, clipId: null, noteIds: [] });
+  };
 
   const addClip = (trackId: string, at: number) => {
     const bars = view.get().time === 'bars';
@@ -161,17 +159,11 @@ export function Arrange() {
   return (
     <section className="arrange" aria-label="Arrangement">
       <div className="arrange-tools">
-        <Button
-          onClick={() => {
-            const before = new Set(project.tracks.map((t) => t.id));
-            session.run('Add track', [
-              { op: 'track.add', name: `Track ${project.tracks.length + 1}` },
-            ]);
-            const added = session.current().tracks.find((t) => !before.has(t.id));
-            if (added) view.set({ trackId: added.id, clipId: null, noteIds: [] });
-          }}
-        >
+        <Button onClick={() => addTrack('synth', `Track ${project.tracks.length + 1}`)}>
           Add track
+        </Button>
+        <Button tip="Add a track with a drum kit on it" onClick={() => addTrack('drums', 'Drums')}>
+          Add drums
         </Button>
         <Button
           disabled={!v.trackId}
@@ -196,7 +188,7 @@ export function Arrange() {
             value={zoom}
             spec={{ ...ZOOM, step: 1, snap: 10, precision: 0, scale: 'log', unit: 'px/s' }}
             onChange={(z) => zoomAt(z)}
-            tip="Zoom (⌘ + wheel)"
+            tip="Zoom (⌘ or ⌥ + wheel)"
           />
         </div>
         <Button

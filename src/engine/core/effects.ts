@@ -1,32 +1,15 @@
 import { createFilter, type FilterType, onePole } from '../dsp/filter.ts';
 import { dbToGain } from '../dsp/math.ts';
-import type { PlanParams } from './plan.ts';
+import { DISTORTION } from './effects/distortion.ts';
+import { DYNAMICS } from './effects/dynamics.ts';
+import { MODULATION } from './effects/modulation.ts';
+import { PITCH } from './effects/pitch.ts';
+import { type EffectDef, glide, valueOf as n } from './effects/shared.ts';
+import { SPACE } from './effects/space.ts';
+import { STEREO } from './effects/stereo.ts';
+import { TONE } from './effects/tone.ts';
 
-/** The value of a parameter now: automation where there is some, else the device value. */
-export type Read = (param: string) => number;
-
-/** A stereo effect. `process` works in place on `n` samples from `at`. */
-export type Effect = {
-  process: (l: Float32Array, r: Float32Array, at: number, n: number, read: Read) => void;
-};
-type EffectDef = {
-  create: (sampleRate: number, params: () => PlanParams) => Effect;
-  /** seconds until its output is below -60 dB after the input stops */
-  tail: (params: PlanParams) => number;
-};
-
-const n = (p: PlanParams, id: string) => p[id] as number;
-/** per block of 32 samples: about 5 ms */
-const SMOOTH = 0.13;
-
-/** A parameter that glides to its value, starting on it. */
-function glide() {
-  let v = NaN;
-  return (target: number) => {
-    v = Number.isNaN(v) ? target : v + (target - v) * SMOOTH;
-    return v;
-  };
-}
+export type { Effect, Fit, Read } from './effects/shared.ts';
 
 const filter: EffectDef = {
   create: (sampleRate, params) => {
@@ -86,6 +69,8 @@ const delay: EffectDef = {
     const tap = (buf: Float32Array, back: number) => {
       let pos = write - back;
       if (pos < 0) pos += size;
+      // a hair below zero rounds to the size itself, which is outside
+      if (pos >= size) pos = 0;
       const i = Math.floor(pos);
       const a = buf[i] as number;
       const b = buf[i + 1 === size ? 0 : i + 1] as number;
@@ -173,4 +158,16 @@ const reverb: EffectDef = {
 };
 
 /** DSP of each effect in the device table (`project/params.ts`). */
-export const EFFECTS: Readonly<Record<string, EffectDef>> = { filter, drive, delay, reverb };
+export const EFFECTS: Readonly<Record<string, EffectDef>> = {
+  filter,
+  drive,
+  delay,
+  reverb,
+  ...TONE,
+  ...DYNAMICS,
+  ...DISTORTION,
+  ...MODULATION,
+  ...PITCH,
+  ...SPACE,
+  ...STEREO,
+};

@@ -99,9 +99,16 @@ export function useShortcuts(): void {
       const { session, view } = app;
       if (mod && key === 'z') (e.shiftKey ? session.redo : session.undo)();
       else if (mod && key === 'y') session.redo();
-      else if (mod && key === 's') void app.saveJson();
+      else if (mod && key === 's') void (e.shiftKey ? app.saveAs() : app.save());
       else if (mod && key === 'd') duplicate(app);
-      else if (mod && key === 'a') {
+      else if (mod && 'cxv'.includes(key)) {
+        const { copy, cut, paste } = app.clipboard;
+        // with nothing to do the key stays the browser's
+        if (e.shiftKey || !(key === 'c' ? copy : key === 'x' ? cut : paste)()) return;
+      } else if (!mod && !e.altKey && key === 'b') {
+        if (view.get().tab !== 'notes') return;
+        view.set({ draw: !view.get().draw });
+      } else if (mod && key === 'a') {
         const clip = selectedClip(app);
         if (!clip || view.get().tab !== 'notes') return;
         view.set({ noteIds: resolveClipNotes(session.current(), clip).map((n) => n.id) });

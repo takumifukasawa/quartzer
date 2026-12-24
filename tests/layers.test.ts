@@ -10,6 +10,7 @@ const ALLOWED: Record<string, string[]> = {
   commands: ['procedural', 'project'],
   engine: ['procedural', 'project'],
   platform: ['project'],
+  desktop: ['platform'],
   cli: ['engine', 'commands', 'procedural', 'project'],
   editor: ['engine', 'platform', 'commands', 'procedural', 'project'],
 };
@@ -31,6 +32,15 @@ test('layers import only from the layers below them', () => {
     const [to] = relative(root, join(root, dirname(file), from)).split('/');
     return own !== to && !ALLOWED[own as string]?.includes(to as string);
   });
+  expect(wrong).toEqual([]);
+});
+
+test('only the desktop layer knows Electron and Node files', () => {
+  const wrong = imports.filter(
+    ({ file, from }) =>
+      (from === 'electron' && !file.startsWith('desktop/')) ||
+      (from.startsWith('node:') && !/^(desktop|cli)\//.test(file)),
+  );
   expect(wrong).toEqual([]);
 });
 

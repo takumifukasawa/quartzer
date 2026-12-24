@@ -7,13 +7,14 @@ const fields = zTrack.omit({ id: true }).partial();
 
 export const trackCommands = {
   'track.add': command({
-    description: 'Add a track at the end, with a synth on it.',
+    description: 'Add a track at the end, with an instrument on it.',
     args: fields.extend({
       id: zId.optional(),
       name: zName,
-      instrumentId: zId.optional().describe('Id for the synth'),
+      instrument: z.enum(['synth', 'drums']).optional().describe('Default: synth'),
+      instrumentId: zId.optional().describe('Id for the instrument'),
     }),
-    apply: (d, { id, instrumentId, ...given }, ctx) => {
+    apply: (d, { id, instrument = 'synth', instrumentId, ...given }, ctx) => {
       const trackId = ctx.newId('trk', id);
       const track = {
         id: trackId,
@@ -29,9 +30,9 @@ export const trackCommands = {
       d.devices.push({
         id: ctx.newId('dev', instrumentId),
         trackId,
-        type: 'synth',
+        type: instrument,
         enabled: true,
-        params: defaultParams('synth'),
+        params: defaultParams(instrument),
       });
     },
   }),

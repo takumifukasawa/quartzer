@@ -3,6 +3,8 @@ import { DEVICES, MASTER_GAIN, TEMPO_BPM, TRACK_PARAMS } from '../project/params
 import { zProject } from '../project/schema.ts';
 import { PPQ } from '../project/time.ts';
 import { COMMANDS, zEditBatch } from './batch.ts';
+import { CHAINS } from './chains.ts';
+import { SYNTH_PRESETS } from './synth-presets.ts';
 
 const toSchema = (schema: z.ZodType) => {
   const { $schema: _, ...rest } = z.toJSONSchema(schema, { io: 'input' });
@@ -21,6 +23,8 @@ export function commandCatalog(only?: string) {
       args: toSchema(def.args),
     })),
     devices: DEVICES,
+    chains: CHAINS,
+    synthPresets: SYNTH_PRESETS,
     track: TRACK_PARAMS,
     master: MASTER_GAIN,
     tempo: TEMPO_BPM,

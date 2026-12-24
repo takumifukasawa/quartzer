@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { beatRules } from './beat-rules.ts';
 import {
   DEVICE_TYPES,
   MASTER_GAIN,
@@ -179,6 +180,11 @@ export const SCALES = {
 export type ScaleName = keyof typeof SCALES;
 const SCALE_NAMES = Object.keys(SCALES) as [ScaleName, ...ScaleName[]];
 
+/** A copied rule draws the random numbers of its original, so the copy sounds the same. */
+export const zStream = zId.describe(
+  'Id of the generator whose random numbers are used, set on copies; without it the own id',
+);
+
 export const patternRules = {
   scale: z.enum(SCALE_NAMES).describe('Scale the pitches come from'),
   root: zPitch.describe('Lowest pitch and root of the scale'),
@@ -200,6 +206,7 @@ export const zPattern = z.strictObject({
   clipId: zId,
   enabled: z.boolean(),
   seed: zSeed,
+  stream: zStream.optional(),
   ...patternRules,
 });
 export type PatternGenerator = z.infer<typeof zPattern>;
@@ -218,11 +225,24 @@ export const zHumanize = z.strictObject({
   clipId: zId,
   enabled: z.boolean(),
   seed: zSeed,
+  stream: zStream.optional(),
   ...humanizeRules,
 });
 export type HumanizeGenerator = z.infer<typeof zHumanize>;
 
-export const zGenerator = z.discriminatedUnion('type', [zVariation, zPattern, zHumanize]);
+export const zBeat = z.strictObject({
+  id: zId,
+  type: z.literal('beat'),
+  algorithmVersion: z.literal(1),
+  clipId: zId,
+  enabled: z.boolean(),
+  seed: zSeed,
+  stream: zStream.optional(),
+  ...beatRules,
+});
+export type BeatGenerator = z.infer<typeof zBeat>;
+
+export const zGenerator = z.discriminatedUnion('type', [zVariation, zPattern, zHumanize, zBeat]);
 export type Generator = z.infer<typeof zGenerator>;
 export type GeneratorType = Generator['type'];
 

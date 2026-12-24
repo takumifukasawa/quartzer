@@ -4,12 +4,14 @@ import type { PlayOptions } from '../engine/core/engine.ts';
 import { compile } from '../engine/compile.ts';
 import { createPlayer, type Player } from '../engine/live/player.ts';
 import { createRenderer, type Renderer } from '../engine/live/renderer.ts';
-import type { Platform } from '../platform/types.ts';
+import type { DiskFile, Platform } from '../platform/types.ts';
 import { clipDurationSeconds, clipStartSeconds, projectEndSeconds } from '../procedural/resolve.ts';
 import type { Project } from '../project/schema.ts';
 import { secondsToTicks, ticksToSeconds } from '../project/time.ts';
 import { serializeProject } from '../project/validate.ts';
+import { type Clipboard, createClipboard } from './clipboard.ts';
 import { type Autosave, createAutosave } from './store/autosave.ts';
+import { createFileLink, type FileLink } from './store/file-link.ts';
 import { createSession, type Session } from './store/session.ts';
 import { createStore, INITIAL_VIEW, type Store, useValue, type ViewState } from './store/view.ts';
 
@@ -20,7 +22,10 @@ export type App = {
   platform: Platform;
   session: Session;
   autosave: Autosave;
+  /** the project's file on disk, where the platform has such files */
+  file: FileLink | null;
   view: Store<ViewState>;
+  clipboard: Clipboard;
   player: Player;
   render: Renderer;
   togglePlay: () => void;
@@ -30,9 +35,11 @@ export type App = {
   /** song position in seconds: what is heard, or the start position */
   position: () => number;
   create: (template: Template) => Promise<void>;
-  /** opens a project from the app's storage or from a file */
-  open: (project: Project, from: 'storage' | 'file') => Promise<void>;
-  saveJson: () => Promise<void>;
+  /** opens a project from the app's storage or from a file; `disk` is that file where it has a path */
+  open: (project: Project, from: 'storage' | 'file', disk?: DiskFile) => Promise<void>;
+  /** to the project's file; in a browser, as a download */
+  save: () => Promise<void>;
+  saveAs: () => Promise<void>;
 };
 
 export const fileName = (name: string): string =>
@@ -44,7 +51,9 @@ export { randomSeed };
 export function createApp(platform: Platform, initial: Project): App {
   const session = createSession(initial);
   const autosave = createAutosave(session, platform);
+  const file = platform.files ? createFileLink(session, platform.files) : null;
   const view = createStore<ViewState>(INITIAL_VIEW);
+  const clipboard = createClipboard(session, view);
   const player = createPlayer();
   const render = createRenderer();
   let playing: Playing = { kind: 'project' };
@@ -103,11 +112,20 @@ export function createApp(platform: Platform, initial: Project): App {
     });
   };
 
+  const jsonName = () => `${fileName(session.get().project.name)}.quartzer.json`;
+  const download = async () => {
+    const { project } = session.get();
+    await platform.saveFile(jsonName(), serializeProject(project), 'application/json');
+    autosave.wroteFile(project.revision);
+  };
+
   return {
     platform,
     session,
     autosave,
+    file,
     view,
+    clipboard,
     player,
     render,
     togglePlay: () => {
@@ -132,8 +150,9 @@ export function createApp(platform: Platform, initial: Project): App {
       await autosave.flush();
       show(createProject(template, `prj_${crypto.randomUUID()}`, randomSeed()));
       autosave.opened({ stamp: null, stored: false, fileRevision: null });
+      await file?.attach(null);
     },
-    open: async (project, from) => {
+    open: async (project, from, disk) => {
       await autosave.flush();
       const stored = await platform.load(project.id).catch(() => null);
       show(project);
@@ -142,16 +161,11 @@ export function createApp(platform: Platform, initial: Project): App {
         stored: from === 'storage' && stored !== null,
         fileRevision: from === 'file' ? project.revision : null,
       });
+      if (from === 'storage') await file?.restore();
+      else await file?.attach(disk ?? null);
     },
-    saveJson: async () => {
-      const { project } = session.get();
-      await platform.saveFile(
-        `${fileName(project.name)}.quartzer.json`,
-        serializeProject(project),
-        'application/json',
-      );
-      autosave.wroteFile(project.revision);
-    },
+    save: () => (file ? file.save(jsonName()) : download()),
+    saveAs: () => (file ? file.saveAs(jsonName()) : download()),
   };
 }
 

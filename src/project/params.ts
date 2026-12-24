@@ -1,103 +1,39 @@
+import { DISTORTION } from './devices/distortion.ts';
+import { DRUMS } from './devices/drums.ts';
+import { DYNAMICS } from './devices/dynamics.ts';
+import { MODULATION } from './devices/modulation.ts';
+import { PITCH } from './devices/pitch.ts';
+import { SPACE } from './devices/space.ts';
+import { STEREO } from './devices/stereo.ts';
+import { TONE } from './devices/tone.ts';
+import {
+  CATEGORIES,
+  cutoff,
+  decibels,
+  type DeviceDef,
+  filterType,
+  num,
+  type ParamDef,
+  type ParamTable,
+  ratio,
+  resonance,
+  seconds,
+} from './param-def.ts';
+
+export type {
+  DeviceDef,
+  DeviceRole,
+  EnumParam,
+  NumberParam,
+  ParamDef,
+  ParamTable,
+} from './param-def.ts';
+
 /**
  * Every adjustable parameter in one table: range, default, unit and how a field shows it. The
  * validator, the command catalogue (CLI), the generators and the editor's panels all read it, so a
  * new device is a new entry here plus its DSP in `engine/`.
  */
-export type NumberParam = {
-  kind: 'number';
-  label: string;
-  /** what the parameter does, for the command catalogue and tooltips */
-  description: string;
-  unit: string;
-  min: number;
-  max: number;
-  default: number;
-  /** smallest useful change and the coarse snap interval, in the stored unit */
-  step: number;
-  snap: number;
-  precision: number;
-  scale?: 'log';
-  /** shown as value * factor (seconds as ms); the stored value never changes */
-  display?: { factor: number; unit: string; precision: number };
-  automatable?: boolean;
-  integer?: boolean;
-};
-export type EnumParam = {
-  kind: 'enum';
-  label: string;
-  description: string;
-  options: readonly string[];
-  default: string;
-};
-export type ParamDef = NumberParam | EnumParam;
-export type ParamTable = Readonly<Record<string, ParamDef>>;
-
-type NumberInput = Omit<NumberParam, 'kind' | 'precision' | 'step' | 'snap'> &
-  Partial<Pick<NumberParam, 'precision' | 'step' | 'snap'>>;
-const num = (p: NumberInput): NumberParam => ({
-  kind: 'number',
-  precision: 2,
-  step: 0.01,
-  snap: 0.1,
-  ...p,
-});
-const seconds = (label: string, description: string, min: number, max: number, def: number) =>
-  num({
-    label,
-    description,
-    unit: 's',
-    min,
-    max,
-    default: def,
-    step: 0.001,
-    snap: 0.01,
-    precision: 4,
-    scale: 'log',
-    display: { factor: 1000, unit: 'ms', precision: 1 },
-  });
-const decibels = (label: string, description: string, min: number, max: number, def: number) =>
-  num({ label, description, unit: 'dB', min, max, default: def, step: 0.1, snap: 1, precision: 1 });
-const ratio = (label: string, description: string, def: number, max = 1) =>
-  num({
-    label,
-    description,
-    unit: '',
-    min: 0,
-    max,
-    default: def,
-    display: { factor: 100, unit: '%', precision: 0 },
-  });
-const cutoff = (def: number): NumberParam =>
-  num({
-    label: 'Cutoff',
-    description: 'Filter cutoff frequency',
-    unit: 'Hz',
-    min: 20,
-    max: 20000,
-    default: def,
-    step: 1,
-    snap: 100,
-    precision: 0,
-    scale: 'log',
-    automatable: true,
-  });
-const resonance: NumberParam = num({
-  label: 'Resonance',
-  description: 'Emphasis at the cutoff',
-  unit: 'Q',
-  min: 0.3,
-  max: 20,
-  default: 0.7,
-  scale: 'log',
-});
-const filterType: EnumParam = {
-  kind: 'enum',
-  label: 'Filter',
-  description: 'Which side of the cutoff passes',
-  options: ['lowpass', 'highpass', 'bandpass'],
-  default: 'lowpass',
-};
-
 /** at or below this a gain is silence */
 export const SILENCE_DB = -60;
 
@@ -133,19 +69,10 @@ export const TEMPO_BPM = num({
   precision: 2,
 });
 
-export type DeviceRole = 'instrument' | 'effect';
-export type DeviceDef = {
-  role: DeviceRole;
-  label: string;
-  description: string;
-  /** param ids per titled group, in display order */
-  groups: readonly { label: string; params: readonly string[] }[];
-  params: ParamTable;
-};
-
 export const DEVICES = {
   synth: {
     role: 'instrument',
+    category: 'Instrument',
     label: 'Synth',
     description: 'Polyphonic oscillator and noise voice with envelopes and a filter',
     groups: [
@@ -223,8 +150,10 @@ export const DEVICES = {
       filterTime: seconds('Time', 'Time of the filter envelope', 0.001, 5, 0.2),
     },
   },
+  ...DRUMS,
   filter: {
     role: 'effect',
+    category: 'Filter & EQ',
     label: 'Filter',
     description: 'Filter for the whole track',
     groups: [{ label: '', params: ['type', 'cutoff', 'resonance'] }],
@@ -232,6 +161,7 @@ export const DEVICES = {
   },
   drive: {
     role: 'effect',
+    category: 'Distortion',
     label: 'Drive',
     description: 'Soft saturation',
     groups: [{ label: '', params: ['amount', 'output', 'mix'] }],
@@ -243,6 +173,7 @@ export const DEVICES = {
   },
   delay: {
     role: 'effect',
+    category: 'Space',
     label: 'Delay',
     description: 'Feedback delay',
     groups: [{ label: '', params: ['time', 'feedback', 'tone', 'mix'] }],
@@ -266,6 +197,7 @@ export const DEVICES = {
   },
   reverb: {
     role: 'effect',
+    category: 'Space',
     label: 'Reverb',
     description: 'Algorithmic room',
     groups: [{ label: '', params: ['decay', 'tone', 'mix'] }],
@@ -286,10 +218,20 @@ export const DEVICES = {
       mix: { ...ratio('Mix', 'Dry (0) to room (1)', 0.2), automatable: true },
     },
   },
+  ...TONE,
+  ...DYNAMICS,
+  ...DISTORTION,
+  ...MODULATION,
+  ...PITCH,
+  ...SPACE,
+  ...STEREO,
 } as const satisfies Record<string, DeviceDef>;
 
 export type DeviceType = keyof typeof DEVICES;
-export const DEVICE_TYPES = Object.keys(DEVICES) as DeviceType[];
+/** by category, in the order of the menu that adds one */
+export const DEVICE_TYPES = (Object.keys(DEVICES) as DeviceType[]).sort(
+  (a, b) => CATEGORIES.indexOf(DEVICES[a].category) - CATEGORIES.indexOf(DEVICES[b].category),
+);
 export type ParamValue = number | string;
 
 export const deviceDef = (type: DeviceType): DeviceDef => DEVICES[type];

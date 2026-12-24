@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { clipGenerators } from '../../procedural/resolve.ts';
+import { isBeatNote } from '../../procedural/beat.ts';
 import { patternStepOf } from '../../procedural/pattern.ts';
 import type { Clip, Note } from '../../project/schema.ts';
 import { TICKS_PER_BAR } from '../../project/time.ts';
@@ -7,12 +8,11 @@ import { useApp, useProject, useView } from '../app.ts';
 import { Button, EditField, Icons, NumberField, Select, TextField, Toggle } from '../kit/index.tsx';
 import { SECOND_SNAPS, TICK_SNAPS } from '../timeline.ts';
 import { editNotes, lockNotes } from './note-edits.ts';
+import { PIANO_ZOOM } from './piano-zoom.ts';
 
 export function PianoTools(p: {
   clip: Clip;
   notes: readonly Note[];
-  draw: boolean;
-  onDraw: (v: boolean) => void;
   zoom: number;
   onZoom: (v: number) => void;
 }) {
@@ -27,7 +27,7 @@ export function PianoTools(p: {
   const chosen = notes.filter((n) => v.noteIds.includes(n.id));
   const velocity = chosen[0]?.velocity ?? 100;
   const allLocked = chosen.length > 0 && chosen.every((n) => n.locked);
-  const { pattern, humanize } = clipGenerators(project, clip.id);
+  const { pattern, beat, humanize } = clipGenerators(project, clip.id);
   const rename = () => {
     const next = name?.trim().slice(0, 80);
     if (next && next !== clip.name)
@@ -118,7 +118,7 @@ export function PianoTools(p: {
       </label>
       <Toggle
         label={
-          pattern || humanize
+          pattern || beat || humanize
             ? allLocked
               ? 'Give the selected notes back to the rules'
               : 'Lock the selected notes against the rules'
@@ -129,13 +129,22 @@ export function PianoTools(p: {
         onChange={(locked) =>
           session.run(
             locked ? 'Lock notes' : 'Unlock notes',
-            lockNotes(clip, chosen, locked, (id) => !!pattern && patternStepOf(id) !== null),
+            lockNotes(
+              clip,
+              chosen,
+              locked,
+              (id) => (!!pattern && patternStepOf(id) !== null) || (!!beat && isBeatNote(id)),
+            ),
           )
         }
       >
         {allLocked ? Icons.lock : Icons.unlock}
       </Toggle>
-      <Toggle label="Draw notes with one click (B)" value={p.draw} onChange={p.onDraw}>
+      <Toggle
+        label="Draw notes with one click (B)"
+        value={v.draw}
+        onChange={(draw) => view.set({ draw })}
+      >
         {Icons.pencil}
       </Toggle>
       <Select
@@ -151,11 +160,14 @@ export function PianoTools(p: {
           label="Clip zoom"
           typed={false}
           value={p.zoom}
-          spec={{ min: 1, max: 32, step: 0.1, snap: 1, precision: 1, scale: 'log', unit: '×' }}
+          spec={{ ...PIANO_ZOOM, step: 0.1, snap: 1, precision: 1, scale: 'log', unit: '×' }}
           onChange={p.onZoom}
-          tip="Zoom"
+          tip="Zoom (⌘ or ⌥ + wheel)"
         />
       </div>
+      <Button tip="Show the whole clip" onClick={() => p.onZoom(1)}>
+        Fit
+      </Button>
     </div>
   );
 }

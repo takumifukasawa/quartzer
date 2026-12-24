@@ -20,7 +20,7 @@ export function patternNotes(g: PatternGenerator, clip: Clip, projectSeed: numbe
   for (let step = 0; step * g.step < clip.duration; step++) {
     const id = patternNoteId(step);
     if (stored.has(id) || excluded.has(step)) continue;
-    const next = createStream(projectSeed, g.id, g.seed, 'pattern', step);
+    const next = createStream(projectSeed, g.stream ?? g.id, g.seed, 'pattern', step);
     // draw all three every time: changing the density keeps the pitches of the notes that stay
     const chance = next();
     const degree = Math.floor(next() * g.range);

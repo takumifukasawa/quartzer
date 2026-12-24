@@ -1,4 +1,5 @@
 import type {
+  BeatGenerator,
   Clip,
   HumanizeGenerator,
   Note,
@@ -6,6 +7,7 @@ import type {
   Project,
 } from '../project/schema.ts';
 import { ticksToSeconds } from '../project/time.ts';
+import { beatNotes } from './beat.ts';
 import { humanizeNotes } from './humanize.ts';
 import { patternNotes } from './pattern.ts';
 
@@ -20,12 +22,17 @@ export type ResolvedEvent = {
   velocity: number;
 };
 
-export type ClipGenerators = { pattern?: PatternGenerator; humanize?: HumanizeGenerator };
+export type ClipGenerators = {
+  pattern?: PatternGenerator;
+  beat?: BeatGenerator;
+  humanize?: HumanizeGenerator;
+};
 
 export function clipGenerators(project: Project, clipId: string): ClipGenerators {
   const out: ClipGenerators = {};
   for (const g of project.generators) {
     if (g.type === 'pattern' && g.clipId === clipId) out.pattern = g;
+    if (g.type === 'beat' && g.clipId === clipId) out.beat = g;
     if (g.type === 'humanize' && g.clipId === clipId) out.humanize = g;
   }
   return out;
@@ -33,11 +40,13 @@ export function clipGenerators(project: Project, clipId: string): ClipGenerators
 
 /** The clip's notes with its rules applied, in the clip's time base: stored, then generated. */
 export function resolveClipNotes(project: Project, clip: Clip): Note[] {
-  const { pattern, humanize } = clipGenerators(project, clip.id);
-  const notes = pattern
-    ? [...clip.notes, ...patternNotes(pattern, clip, project.seed)]
-    : clip.notes;
-  return humanize ? humanizeNotes(humanize, clip, notes, project.seed) : [...notes];
+  const { pattern, beat, humanize } = clipGenerators(project, clip.id);
+  const notes = [
+    ...clip.notes,
+    ...(pattern ? patternNotes(pattern, clip, project.seed) : []),
+    ...(beat ? beatNotes(beat, clip, project.seed) : []),
+  ];
+  return humanize ? humanizeNotes(humanize, clip, notes, project.seed) : notes;
 }
 
 export const clipStartSeconds = (project: Project, clip: Clip): number =>

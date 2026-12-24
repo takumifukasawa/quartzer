@@ -4,6 +4,7 @@
 .harness
 AGENTS.md
 dist
+dist-desktop
 docs/brief.md
 docs/design/guidelines
 docs/roles

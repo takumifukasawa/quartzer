@@ -1,20 +1,25 @@
 import type { FilterType } from '../../engine/dsp/filter.ts';
 import { dbToGain } from '../../engine/dsp/math.ts';
 import { type Wave, waveSample } from '../../engine/dsp/oscillator.ts';
+import { DRUM_PIECES, drumParam, type DrumPiece } from '../../project/devices/drums.ts';
 import { type NumberParam, paramDef } from '../../project/params.ts';
 import type { Device } from '../../project/schema.ts';
 import { toPosition } from '../kit/scale.ts';
+import { FILTER_RANGE, filterDb, type Point, sampled } from './curve-tools.ts';
+import { drumCurve } from './drum-curves.ts';
+import { EFFECT_CURVES } from './effect-curves.ts';
 
-/**
- * What a device does to sound, as points from the formulas of the engine. x and y are 0..1, y up.
- * They follow the parameters; they are not measured from the output.
- */
-export type Point = readonly [x: number, y: number];
-export type GraphId = 'wave' | 'amp' | 'pitch' | 'filter' | 'drive' | 'delay' | 'reverb';
-
-const STEPS = 120;
-const sampled = (f: (x: number) => number): Point[] =>
-  Array.from({ length: STEPS + 1 }, (_, i) => [i / STEPS, f(i / STEPS)]);
+/** What a group of parameters shows; every effect has the graph of its own name. */
+export type GraphId =
+  | 'wave'
+  | 'amp'
+  | 'pitch'
+  | 'filter'
+  | 'drive'
+  | 'delay'
+  | 'reverb'
+  | `drum-${DrumPiece}`
+  | keyof typeof EFFECT_CURVES;
 
 /** two cycles; noise takes over from the wave as it is mixed in */
 function wave(d: Device): Point[] {
@@ -57,15 +62,6 @@ function pitch(d: Device): Point[] {
   return sampled((x) => 0.5 + 0.46 * amount * 0.001 ** (x / length));
 }
 
-export const FILTER_RANGE = { low: 20, high: 20000, floorDb: -36, topDb: 24 };
-/** level in dB at `hz`: the two-pole response of the engine's filter */
-export function filterDb(type: FilterType, cutoff: number, q: number, hz: number): number {
-  const w = hz / cutoff;
-  const k = 1 / Math.max(0.1, q);
-  const size = Math.hypot(1 - w * w, k * w);
-  const top = type === 'lowpass' ? 1 : type === 'highpass' ? w * w : k * w;
-  return 20 * Math.log10(top / size);
-}
 function filter(d: Device): Point[] {
   const { low, high, floorDb, topDb } = FILTER_RANGE;
   const type = (d.params.filterType ?? d.params.type) as FilterType;
@@ -123,11 +119,21 @@ const CURVES: Record<GraphId, (d: Device) => Point[]> = {
   drive,
   delay,
   reverb,
+  ...EFFECT_CURVES,
+  ...(Object.fromEntries(
+    DRUM_PIECES.map(({ id }) => [`drum-${id}`, (d: Device) => drumCurve(d, id)]),
+  ) as Record<`drum-${DrumPiece}`, (d: Device) => Point[]>),
 };
 export const deviceCurve = (id: GraphId, d: Device): Point[] => CURVES[id](d);
 
 /** which graph a group of parameters gets, by its first parameter */
 export function graphOf(device: Device, firstParam: string): GraphId | null {
+  // the auto filter has the parameters of the filter, and its graph can be dragged the same way
+  if (device.type === 'autofilter') return 'filter';
+  if (device.type === 'drums') {
+    const piece = DRUM_PIECES.find((p) => firstParam === drumParam(p.id, 'Tune'));
+    return piece ? `drum-${piece.id}` : null;
+  }
   if (device.type !== 'synth') return device.type;
   const graphs: Record<string, GraphId> = {
     wave: 'wave',

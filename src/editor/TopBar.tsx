@@ -12,6 +12,7 @@ import {
   TimeSwitch,
   Toggle,
 } from './kit/index.tsx';
+import { FileStatus } from './FileStatus.tsx';
 import { Meter } from './Meters.tsx';
 import { useValue } from './store/view.ts';
 
@@ -45,25 +46,26 @@ function ProjectName() {
 }
 
 function SaveStatus() {
-  const { autosave, session } = useApp();
+  const { autosave, session, file } = useApp();
   const { status, error, fileRevision } = useValue(autosave, (s) => s);
   const revision = useValue(session, (s) => s.project.revision);
+  if (file && status !== 'failed') return <FileStatus link={file} />;
   const text = {
     saved: 'Saved in browser',
     saving: 'Saving…',
     conflict: 'Not saved: open elsewhere',
     failed: 'Not saved',
   }[status];
-  const file = fileRevision === revision ? 'JSON is current' : 'Changes are not in a JSON file';
+  const json = fileRevision === revision ? 'JSON is current' : 'Changes are not in a JSON file';
   return (
     <span
       className="save-status"
       data-status={status}
       data-testid="save-status"
-      title={error ?? `${file}. Revision ${revision}`}
+      title={error ?? `${json}. Revision ${revision}`}
     >
       {text}
-      {status === 'saved' && fileRevision !== revision && <i aria-label={file} />}
+      {status === 'saved' && fileRevision !== revision && <i aria-label={json} />}
     </span>
   );
 }
@@ -111,11 +113,17 @@ export function TopBar() {
           items={[
             { id: 'start', label: 'New…' },
             { id: 'open', label: 'Open…' },
-            { id: 'save', label: 'Save as JSON', hint: '⌘S' },
+            ...(app.file
+              ? [
+                  { id: 'save', label: 'Save', hint: '⌘S' },
+                  { id: 'save-as', label: 'Save as…', hint: '⇧⌘S' },
+                ]
+              : [{ id: 'save', label: 'Save as JSON', hint: '⌘S' }]),
             { id: 'edits', label: 'Apply edit file…' },
           ]}
           onSelect={(id) => {
-            if (id === 'save') void app.saveJson();
+            if (id === 'save') void app.save();
+            else if (id === 'save-as') void app.saveAs();
             else view.set({ dialog: id as 'start' | 'open' | 'edits' });
           }}
         >

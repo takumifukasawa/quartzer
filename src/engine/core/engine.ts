@@ -124,10 +124,17 @@ export function createEngine(sampleRate: number): Engine {
   const isAudible = (t: PlanTrack) =>
     transport?.trackIds ? transport.trackIds.has(t.id) : t.audible;
 
+  const fit = (hz: number) => {
+    const loop = transport?.loop;
+    if (!loop || hz <= 0) return hz;
+    const seconds = (loop.end - loop.start) / sampleRate;
+    return Math.max(1, Math.round(hz * seconds)) / seconds;
+  };
+
   /** at most BLOCK samples with no transport event inside */
   const renderBlock = (l: Float32Array, r: Float32Array, at: number, n: number) => {
     const time = frame / sampleRate;
-    for (const t of plan.tracks) channels.get(t.id)?.mixInto(l, r, at, n, time, isAudible(t));
+    for (const t of plan.tracks) channels.get(t.id)?.mixInto(l, r, at, n, time, isAudible(t), fit);
     const to = dbToGain(plan.masterGain);
     const from = Number.isNaN(master) ? to : master;
     master = from + (to - from) * 0.13;

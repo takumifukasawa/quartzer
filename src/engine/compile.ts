@@ -23,6 +23,9 @@ export function compile(project: Project): Plan {
     enabled: d.enabled,
     params: d.params,
     curves: curvesOf((l) => l.target.kind === 'device' && l.target.deviceId === d.id),
+    logCurves: Object.entries(deviceDef(d.type).params).flatMap(([id, def]) =>
+      def.kind === 'number' && def.scale === 'log' ? [id] : [],
+    ),
   });
 
   const events = new Map<string, PlanEvent[]>(project.tracks.map((t) => [t.id, []]));

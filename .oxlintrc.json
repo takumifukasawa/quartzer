@@ -14,5 +14,13 @@
       }
     ]
   },
-  "ignorePatterns": ["dist", "node_modules", ".harness", ".agents", ".claude", ".codex"]
+  "ignorePatterns": [
+    "dist",
+    "dist-desktop",
+    "node_modules",
+    ".harness",
+    ".agents",
+    ".claude",
+    ".codex"
+  ]
 }

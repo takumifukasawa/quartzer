@@ -1,5 +1,6 @@
 import type { Command } from '../../commands/batch.ts';
 import { clipGenerators } from '../../procedural/resolve.ts';
+import { drumAt } from '../../project/devices/drums.ts';
 import type { Clip, Note, Project } from '../../project/schema.ts';
 
 export type NoteChange = Partial<Pick<Note, 'pitch' | 'start' | 'duration' | 'velocity'>>;
@@ -53,4 +54,9 @@ export function lockNotes(
 const NAMES = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
 export const pitchName = (pitch: number): string =>
   `${NAMES[pitch % 12]}${Math.floor(pitch / 12) - 1}`;
+/** What the key is called on this track: a drum has its own name. */
+export function keyName(project: Project, trackId: string): (pitch: number) => string {
+  const drums = project.devices.some((d) => d.trackId === trackId && d.type === 'drums');
+  return (pitch) => (drums && drumAt(pitch)?.short) || pitchName(pitch);
+}
 export const isBlackKey = (pitch: number): boolean => [1, 3, 6, 8, 10].includes(pitch % 12);

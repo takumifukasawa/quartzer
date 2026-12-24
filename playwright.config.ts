@@ -16,12 +16,14 @@ export default defineConfig({
     launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', '--mute-audio'] },
   },
   projects: [
-    { name: 'build', testIgnore: 'dev.spec.ts', use: { baseURL: url(5211) } },
+    { name: 'build', testIgnore: ['dev.spec.ts', 'desktop.spec.ts'], use: { baseURL: url(5211) } },
+    // starts Electron on the same build; needs no server, only the files made for it
+    { name: 'desktop', testMatch: 'desktop.spec.ts' },
     { name: 'dev', testMatch: 'dev.spec.ts', use: { baseURL: url(5212) } },
   ],
   webServer: [
     {
-      command: `${vite} build && exec ${vite} preview`,
+      command: `${vite} build && ${vite} build -c vite.desktop.config.ts && exec ${vite} preview`,
       url: url(5211),
       reuseExistingServer: false,
     },

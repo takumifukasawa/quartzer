@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Command } from '../../commands/batch.ts';
 import { clipStartSeconds, resolveClipNotes } from '../../procedural/resolve.ts';
 import type { Clip, Note } from '../../project/schema.ts';
@@ -6,8 +6,11 @@ import { ticksToSeconds, TICKS_PER_SIXTEENTH } from '../../project/time.ts';
 import { useApp, useProject, useView } from '../app.ts';
 import { type DragMove, startDrag } from '../kit/drag.ts';
 import { Playhead } from '../Playhead.tsx';
-import { gridStyle, secondsGrid, snapClipTime, ticksGrid } from '../timeline.ts';
-import { editNotes, isBlackKey, pitchName } from './note-edits.ts';
+import { snapClipTime } from '../timeline.ts';
+import { editNotes, isBlackKey, keyName, pitchName } from './note-edits.ts';
+import { pianoGrid, pianoGridStyle } from './piano-grid.ts';
+import { usePianoZoom } from './piano-zoom.ts';
+import { PianoNavigator, PianoRuler } from './PianoRuler.tsx';
 import { PianoTools } from './PianoTools.tsx';
 import { VelocityLane } from './VelocityLane.tsx';
 
@@ -15,6 +18,7 @@ const ROW = 14;
 const KEYS = 52;
 const EDGE = 6;
 const PITCHES = Array.from({ length: 128 }, (_, i) => 127 - i);
+const KICK = 36;
 const DEFAULT_VELOCITY = 100;
 
 type Box = { left: number; top: number; width: number; height: number };
@@ -23,10 +27,8 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const { session, view, player } = useApp();
   const project = useProject();
   const v = useView((x) => x);
-  const [zoom, setZoom] = useState(1);
-  const [draw, setDraw] = useState(false);
+  const { draw } = v;
   const [box, setBox] = useState<Box | null>(null);
-  const [viewport, setViewport] = useState(800);
   const scroller = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const clicked = useRef({ id: '', at: 0 });
@@ -35,18 +37,13 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const selected = useMemo(() => new Set(v.noteIds), [v.noteIds]);
   const { bpm } = project.tempo;
   const seconds = clip.timeBase === 'seconds';
-  const scale = (Math.max(200, viewport - KEYS - 16) * zoom) / clip.duration;
+  const zoom = usePianoZoom(scroller, clip.duration, KEYS);
+  const { scale } = zoom;
+  const nameOf = useMemo(() => keyName(project, clip.trackId), [project, clip.trackId]);
+  const drums = nameOf(KICK) !== pitchName(KICK);
   const width = clip.duration * scale;
-  const grid = seconds ? secondsGrid(scale) : ticksGrid(scale);
+  const grid = pianoGrid(clip.timeBase, scale, seconds ? v.snapSeconds : v.snapTicks);
   const shortest = seconds ? 0.001 : 10;
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setViewport(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   // open on the notes, or around C4 in an empty clip
   const [first] = useState(notes);
@@ -54,10 +51,14 @@ export function PianoRoll({ clip }: { clip: Clip }) {
     const el = scroller.current;
     if (!el) return;
     const pitches = first.map((n) => n.pitch);
-    const middle = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 2 : 62;
-    el.scrollTop = (127 - middle) * ROW - (el.clientHeight - 60) / 2;
+    const middle = pitches.length
+      ? (Math.min(...pitches) + Math.max(...pitches)) / 2
+      : drums
+        ? 43
+        : 62;
+    el.scrollTop = (127 - middle) * ROW - (el.clientHeight - 68) / 2;
     el.scrollLeft = 0;
-  }, [first]);
+  }, [first, drums]);
 
   const at = (clientX: number, clientY: number) => {
     const r = (area.current as HTMLElement).getBoundingClientRect();
@@ -216,15 +217,10 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const start = clipStartSeconds(project, clip);
   return (
     <div className="piano" data-color={project.tracks.find((t) => t.id === clip.trackId)?.color}>
-      <PianoTools
-        clip={clip}
-        notes={notes}
-        draw={draw}
-        onDraw={setDraw}
-        zoom={zoom}
-        onZoom={setZoom}
-      />
+      <PianoTools clip={clip} notes={notes} zoom={zoom.zoom} onZoom={zoom.zoomTo} />
+      <PianoNavigator duration={clip.duration} zoom={zoom} scroller={scroller} keysWidth={KEYS} />
       <div className="piano-scroll" ref={scroller}>
+        <PianoRuler clip={clip} grid={grid} zoom={zoom} scroller={scroller} keysWidth={KEYS} />
         <div className="piano-inner" style={{ width: KEYS + width }}>
           <div className="keys">
             {PITCHES.map((p) => (
@@ -233,10 +229,11 @@ export function PianoRoll({ clip }: { clip: Clip }) {
                 type="button"
                 tabIndex={-1}
                 data-black={isBlackKey(p) || undefined}
-                aria-label={pitchName(p)}
+                data-silent={(drums && nameOf(p) === pitchName(p)) || undefined}
+                aria-label={drums ? `${nameOf(p)}, ${pitchName(p)}` : pitchName(p)}
                 onPointerDown={() => audition(p)}
               >
-                {p % 12 === 0 ? pitchName(p) : ''}
+                {drums || p % 12 === 0 ? nameOf(p) : ''}
               </button>
             ))}
           </div>
@@ -245,7 +242,7 @@ export function PianoRoll({ clip }: { clip: Clip }) {
             className="notes"
             data-testid="notes"
             data-draw={draw || undefined}
-            style={{ width, height: 128 * ROW, ...gridStyle(grid, scale) }}
+            style={{ width, height: 128 * ROW, ...pianoGridStyle(grid, scale) }}
             onPointerDown={onDown}
           >
             {notes.map((n) => (
@@ -263,9 +260,9 @@ export function PianoRoll({ clip }: { clip: Clip }) {
                   height: ROW - 1,
                   opacity: 0.45 + (n.velocity / 127) * 0.55,
                 }}
-                title={`${pitchName(n.pitch)}, velocity ${n.velocity}${n.locked ? ', locked' : ''}`}
+                title={`${nameOf(n.pitch)}, velocity ${n.velocity}${n.locked ? ', locked' : ''}`}
               >
-                {n.duration * scale > 28 && pitchName(n.pitch)}
+                {n.duration * scale > 28 && nameOf(n.pitch)}
               </div>
             ))}
             {box && <div className="select-box" style={box} />}

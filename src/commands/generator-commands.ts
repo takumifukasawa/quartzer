@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { resolveClipNotes } from '../procedural/resolve.ts';
 import { variationCandidate } from '../procedural/variation.ts';
+import { beatRules } from '../project/beat-rules.ts';
 import {
   type HumanizeGenerator,
   humanizeRules,
@@ -10,6 +11,7 @@ import {
   zId,
   zName,
   zSeed,
+  zStream,
   zVariationItem,
 } from '../project/schema.ts';
 import { assign, command, CommandError, find, type ProjectDraft, removeWhere } from './define.ts';
@@ -129,10 +131,12 @@ export const generatorCommands = {
   }),
   'pattern.add': command({
     description: 'Add a rule that writes notes from a scale into a clip in ticks.',
-    args: z
-      .strictObject(patternRules)
-      .partial()
-      .extend({ id: zId.optional(), clipId: zId, seed: zSeed.optional() }),
+    args: z.strictObject(patternRules).partial().extend({
+      id: zId.optional(),
+      clipId: zId,
+      seed: zSeed.optional(),
+      stream: zStream.optional(),
+    }),
     apply: (d, { id, clipId, ...given }, ctx) => {
       const g: PatternGenerator = {
         id: ctx.newId('gen', id),
@@ -157,10 +161,12 @@ export const generatorCommands = {
   }),
   'humanize.add': command({
     description: 'Add a rule that shapes velocity and timing of the notes of a clip in ticks.',
-    args: z
-      .strictObject(humanizeRules)
-      .partial()
-      .extend({ id: zId.optional(), clipId: zId, seed: zSeed.optional() }),
+    args: z.strictObject(humanizeRules).partial().extend({
+      id: zId.optional(),
+      clipId: zId,
+      seed: zSeed.optional(),
+      stream: zStream.optional(),
+    }),
     apply: (d, { id, clipId, ...given }, ctx) => {
       const g: HumanizeGenerator = {
         id: ctx.newId('gen', id),
@@ -182,7 +188,7 @@ export const generatorCommands = {
   'generator.update': command({
     description: 'Change the seed or the rules of a generator. Rules of another type are refused.',
     args: z
-      .strictObject({ ...patternRules, ...humanizeRules })
+      .strictObject({ ...patternRules, ...humanizeRules, ...beatRules })
       .partial()
       .extend({ generatorId: zId, seed: zSeed.optional(), enabled: z.boolean().optional() }),
     apply: (d, { generatorId, ...given }) => {
@@ -202,7 +208,8 @@ export const generatorCommands = {
     },
   }),
   'clip.bake': command({
-    description: 'Turn the result of the pattern and humanize rules of a clip into plain notes.',
+    description:
+      'Turn the result of the pattern, beat and humanize rules of a clip into plain notes.',
     args: z.strictObject({ clipId: zId }),
     apply: (d, { clipId }) => {
       const clip = find(d, 'clips', clipId);

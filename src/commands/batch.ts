@@ -5,6 +5,7 @@ import type { Problem, Result } from '../project/problems.ts';
 import type { Project } from '../project/schema.ts';
 import { validateProject, zodProblems } from '../project/validate.ts';
 import { automationCommands } from './automation-commands.ts';
+import { beatCommands } from './beat-commands.ts';
 import { clipCommands } from './clip-commands.ts';
 import { type CommandContext, type CommandDef, CommandError } from './define.ts';
 import { deviceCommands } from './device-commands.ts';
@@ -20,6 +21,7 @@ export const COMMANDS = {
   ...deviceCommands,
   ...automationCommands,
   ...generatorCommands,
+  ...beatCommands,
 };
 export type Op = keyof typeof COMMANDS;
 export type Command = {

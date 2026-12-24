@@ -8,6 +8,7 @@ import { PianoRoll } from './bottom/PianoRoll.tsx';
 import { EditsDialog } from './dialogs/EditsDialog.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
 import { ProblemList } from './dialogs/ProblemList.tsx';
+import { FileConflict } from './dialogs/FileConflict.tsx';
 import { OpenDialog, StartDialog, StorageConflict } from './dialogs/ProjectDialogs.tsx';
 import { IconButton, Icons, Segmented } from './kit/index.tsx';
 import { MeterProvider } from './Meters.tsx';
@@ -98,6 +99,8 @@ export function Shell({ first }: { first: boolean }) {
     document.title = `${project.name} – Quartzer`;
   }, [project.name]);
   useEffect(() => {
+    // the desktop window asks before it closes (desktop.ts)
+    if (app.file) return;
     // the last change may still wait for its save
     const leave = (e: BeforeUnloadEvent) => {
       if (app.autosave.get().status === 'saved') return;
@@ -121,6 +124,7 @@ export function Shell({ first }: { first: boolean }) {
       </div>
       <Refused />
       <StorageConflict />
+      {app.file && <FileConflict link={app.file} />}
       {dialog === 'start' && <StartDialog first={needsProject} />}
       {dialog === 'open' && <OpenDialog first={needsProject} />}
       {dialog === 'export' && <ExportDialog />}

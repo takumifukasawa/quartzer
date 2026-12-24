@@ -48,13 +48,95 @@
 /* piano roll */
 .piano {
   display: grid;
-  grid-template-rows: 28px minmax(0, 1fr);
+  grid-template-rows: 28px 12px minmax(0, 1fr);
   min-height: 0;
 }
 .piano-scroll {
   position: relative;
   overflow: auto;
   background: var(--q-well);
+}
+/* the whole clip in small; the bar is the part in view */
+.piano-navigator {
+  background: var(--q-well-raised);
+}
+.piano-navigator > div {
+  position: relative;
+  height: 100%;
+  background: var(--q-well);
+}
+.piano-window {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  background: var(--q-amount);
+  cursor: grab;
+  touch-action: none;
+}
+.piano-window i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background: var(--vn-text-muted);
+  cursor: ew-resize;
+}
+.piano-window i[data-edge='end'] {
+  right: 0;
+  left: auto;
+}
+.piano-window:hover i {
+  background: var(--vn-text);
+}
+.piano-ruler {
+  position: sticky;
+  z-index: 7;
+  top: 0;
+  display: flex;
+  height: 20px;
+  background: var(--vn-panel);
+  font-family: var(--q-mono);
+  font-size: 10px;
+  line-height: 14px;
+  user-select: none;
+}
+.piano-cell {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  flex: none;
+  padding: 3px 5px;
+  background: var(--q-well-raised);
+  color: var(--vn-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+.piano-ruler-labels {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.piano-ruler-labels span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding-left: 4px;
+  border-left: 1px solid var(--q-grid-major);
+  color: var(--vn-text-inert);
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.piano-ruler-labels span[data-level='beat'] {
+  border-color: var(--vn-text-inert);
+  color: var(--vn-text-muted);
+}
+.piano-ruler-labels span[data-level='major'] {
+  border-color: var(--vn-text-muted);
+  color: var(--vn-text);
 }
 .piano-inner {
   display: flex;
@@ -83,6 +165,13 @@
 }
 .keys button[data-black] {
   background: var(--q-key-black);
+}
+.keys button[data-silent] {
+  color: transparent;
+  opacity: 0.45;
+}
+.keys button[data-black]:not([data-silent]) {
+  color: var(--vn-text);
 }
 .keys button:active {
   background: var(--vn-accent);
@@ -211,6 +300,51 @@
   background: #fff;
 }
 
+/* drums: the pads choose the sound whose knobs are shown */
+.drum-pads {
+  display: grid;
+  grid-template-columns: repeat(4, 58px);
+  grid-template-rows: 18px;
+  grid-auto-rows: 38px;
+  gap: 3px;
+  align-content: start;
+  padding: 6px;
+  border-right: 1px solid var(--q-rule);
+}
+.drum-pads > .drum-kit {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+.drum-pads button.drum-pad {
+  padding: 3px 4px;
+  border: 0;
+  background: var(--vn-control);
+  color: var(--vn-text-muted);
+  font-size: 10px;
+  line-height: 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.drum-pads button.drum-pad:hover {
+  color: var(--vn-text);
+}
+.drum-pads button.drum-pad:active {
+  background: var(--vn-accent);
+  color: #000;
+}
+.drum-pads button.drum-pad[aria-pressed='true'] {
+  color: var(--vn-text);
+  box-shadow: inset 0 0 0 1px var(--vn-text);
+}
+.drum-pads button.drum-pad small {
+  display: block;
+  color: var(--vn-text-inert);
+  font-family: var(--q-mono);
+}
+
 /* titles are printed on the case */
 .device h3,
 .device-group h4,
@@ -260,7 +394,8 @@
   grid-template-rows: 18px 56px auto;
   align-content: start;
   gap: 5px;
-  width: 152px;
+  flex: 1 0 auto;
+  width: calc(var(--columns) * 72px + 8px);
   padding: 5px 6px;
 }
 .device-group + .device-group {
@@ -302,7 +437,7 @@
 }
 .params {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 6px 4px;
 }
 .param {

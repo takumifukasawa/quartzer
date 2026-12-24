@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isBeatNote } from '../procedural/beat.ts';
 import { patternStepOf } from '../procedural/pattern.ts';
 import { clipGenerators } from '../procedural/resolve.ts';
 import {
@@ -56,7 +57,7 @@ export const clipCommands = {
   }),
   'clip.duplicate': command({
     description:
-      'Copy a clip with its notes and rules. Without a start the copy follows the original.',
+      'Copy a clip with its notes and rules; it sounds the same. Without a start the copy follows the original.',
     args: z.strictObject({
       clipId: zId,
       id: zId.optional(),
@@ -77,15 +78,30 @@ export const clipCommands = {
         start: a.start ?? clip.start + length,
         notes: clip.notes.map((n) => ({ ...n })),
       });
-      const { pattern, humanize } = clipGenerators(d, clip.id);
+      const { pattern, beat, humanize } = clipGenerators(d, clip.id);
       if (pattern)
         d.generators.push({
           ...pattern,
           excluded: [...pattern.excluded],
           id: ctx.newId('gen'),
+          stream: pattern.stream ?? pattern.id,
           clipId: id,
         });
-      if (humanize) d.generators.push({ ...humanize, id: ctx.newId('gen'), clipId: id });
+      if (beat)
+        d.generators.push({
+          ...beat,
+          silenced: [...beat.silenced],
+          id: ctx.newId('gen'),
+          stream: beat.stream ?? beat.id,
+          clipId: id,
+        });
+      if (humanize)
+        d.generators.push({
+          ...humanize,
+          id: ctx.newId('gen'),
+          stream: humanize.stream ?? humanize.id,
+          clipId: id,
+        });
     },
   }),
   'clip.remove': command({
@@ -99,7 +115,7 @@ export const clipCommands = {
   }),
   'note.add': command({
     description:
-      "Add a note to a clip, in the clip's time base. With the id of a generated note (step-<n>) it takes that note's place.",
+      "Add a note to a clip, in the clip's time base. With the id of a generated note (step-<n>, beat-<n>-<sound>) it takes that note's place.",
     args: z.strictObject({
       clipId: zId,
       id: zId.optional(),
@@ -129,12 +145,13 @@ export const clipCommands = {
   }),
   'note.restore': command({
     description:
-      'Give generated notes (step-<n>) back to their rule: drops the hand edit or the exclusion.',
+      'Give generated notes (step-<n>, beat-<n>-<sound>) back to their rule: drops the hand edit or the exclusion.',
     args: z.strictObject({ clipId: zId, noteIds: z.array(zId).min(1) }),
     apply: (d, a) => {
       const clip = find(d, 'clips', a.clipId);
-      const { pattern } = clipGenerators(d, clip.id);
+      const { pattern, beat } = clipGenerators(d, clip.id);
       const steps = a.noteIds.map((id) => {
+        if (beat && isBeatNote(id)) return null;
         const step = patternStepOf(id);
         if (step === null || !pattern)
           throw new CommandError('conflict', `note "${id}" does not come from a rule`, id);
@@ -142,22 +159,26 @@ export const clipCommands = {
       });
       removeWhere(clip.notes, (n) => a.noteIds.includes(n.id));
       if (pattern) removeWhere(pattern.excluded, (step) => steps.includes(step));
+      if (beat) removeWhere(beat.silenced, (id) => a.noteIds.includes(id));
     },
   }),
   'note.remove': command({
-    description: 'Remove notes. A generated note (step-<n>) is excluded from its rule.',
+    description:
+      'Remove notes. A generated note (step-<n>, beat-<n>-<sound>) is excluded from its rule.',
     args: z.strictObject({ clipId: zId, noteIds: z.array(zId).min(1) }),
     apply: (d, a) => {
       const clip = find(d, 'clips', a.clipId);
-      const { pattern } = clipGenerators(d, clip.id);
+      const { pattern, beat } = clipGenerators(d, clip.id);
       for (const id of new Set(a.noteIds)) {
         const stored = clip.notes.findIndex((n) => n.id === id);
         const step = patternStepOf(id);
-        if (stored < 0 && (step === null || !pattern))
+        const fromBeat = !!beat && isBeatNote(id);
+        if (stored < 0 && !fromBeat && (step === null || !pattern))
           throw new CommandError('unknown-id', `note "${id}" is not in clip "${clip.id}"`, id);
         if (stored >= 0) clip.notes.splice(stored, 1);
         if (step !== null && pattern && !pattern.excluded.includes(step))
           pattern.excluded.push(step);
+        if (fromBeat && !beat.silenced.includes(id)) beat.silenced.push(id);
       }
     },
   }),

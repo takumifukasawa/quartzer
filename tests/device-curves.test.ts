@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { applyBatch } from '../src/commands/batch.ts';
-import { deviceCurve, filterDb, graphOf } from '../src/editor/bottom/device-curves.ts';
+import { filterDb } from '../src/editor/bottom/curve-tools.ts';
+import { deviceCurve, graphOf } from '../src/editor/bottom/device-curves.ts';
 import { fromPosition, toPosition } from '../src/editor/kit/scale.ts';
 import { createFilter, type FilterType } from '../src/engine/dsp/filter.ts';
 import { DEVICES, deviceDef, DEVICE_TYPES, type NumberParam } from '../src/project/params.ts';
@@ -51,7 +52,9 @@ test('a knob position gives a value that commands accept, and leads back to it',
       expect(fromPosition(def, 0)).toBe(def.min);
       expect(fromPosition(def, 1)).toBe(def.max);
       const v = fromPosition(def, 0.6);
-      expect(Math.abs(toPosition(def, v) - 0.6)).toBeLessThan(0.02);
+      // whole numbers cannot be closer than half a step
+      const coarse = def.integer ? 0.5 / (def.max - def.min) : 0;
+      expect(Math.abs(toPosition(def, v) - 0.6)).toBeLessThan(Math.max(0.02, coarse + 1e-9));
     }
   const p = project('one-shot');
   const cutoff = fromPosition(DEVICES.synth.params.cutoff, 0.437);
