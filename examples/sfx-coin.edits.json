@@ -1,0 +1,40 @@
+{
+  "expectedRevision": 0,
+  "label": "Coin with four variations",
+  "commands": [
+    {
+      "op": "note.add",
+      "clipId": "sfx-1",
+      "id": "coin-1",
+      "pitch": 83,
+      "start": 0,
+      "duration": 0.07,
+      "velocity": 100
+    },
+    {
+      "op": "note.add",
+      "clipId": "sfx-1",
+      "id": "coin-2",
+      "pitch": 88,
+      "start": 0.07,
+      "duration": 0.25,
+      "velocity": 110
+    },
+    {
+      "op": "device.update",
+      "deviceId": "sfx-synth",
+      "params": { "wave": "square", "decay": 0.25, "sustain": 0, "release": 0.12 }
+    },
+    {
+      "op": "variation.add",
+      "id": "coin-variations",
+      "trackId": "sfx",
+      "seed": 7,
+      "items": [
+        { "deviceId": "sfx-synth", "param": "decay", "min": 0.12, "max": 0.5 },
+        { "deviceId": "sfx-synth", "param": "transpose", "min": -2, "max": 3 },
+        { "deviceId": "sfx-synth", "param": "cutoff", "min": 2500, "max": 12000 }
+      ]
+    }
+  ]
+}

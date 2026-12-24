@@ -1,0 +1,506 @@
+/* Sizes, colours and spacing come from the vernia-ui theme (--vn-*); what it lacks is here. */
+:root {
+  color-scheme: dark;
+  /* between the panels */
+  --q-gap: #060606;
+  --q-gap-size: 2px;
+  /* the surfaces time is edited on */
+  --q-well: #131312;
+  --q-well-raised: #1a1a19;
+  /* the bottom of meters, graphs and slots */
+  --q-pit: #090908;
+  /* the line under a title */
+  --q-rule: #353531;
+  --q-selected: #282826;
+  --q-grid: rgb(236 232 220 / 0.035);
+  --q-grid-major: rgb(236 232 220 / 0.13);
+  --q-loop-shade: rgb(255 255 255 / 0.022);
+  /* how much of a value: print, not the accent, which is left for On and the position */
+  --q-amount: color-mix(in srgb, var(--vn-text) 17%, transparent);
+  --q-playhead: var(--vn-accent);
+  --q-mute: #e8b64c;
+  --q-level-high: #e8b64c;
+  --q-level-over: #f04438;
+  /* text on ivory */
+  --q-ink: #11110f;
+  /* text on a track colour */
+  --q-on-track: #111;
+  --q-key-white: #dcd8cb;
+  --q-key-black: #1c1c1a;
+  --q-mono: 'Geist Mono', ui-monospace, monospace;
+  --q-float: 0 0 0 1px #0c0c0d, 0 10px 30px rgb(0 0 0 / 0.55);
+}
+[data-color='0'] {
+  --q-track: #8fb0bf;
+}
+[data-color='1'] {
+  --q-track: #d9a07c;
+}
+[data-color='2'] {
+  --q-track: #a3b58a;
+}
+[data-color='3'] {
+  --q-track: #b79bb5;
+}
+[data-color='4'] {
+  --q-track: #d3bd7d;
+}
+[data-color='5'] {
+  --q-track: #86b3a7;
+}
+[data-color='6'] {
+  --q-track: #cf8f8c;
+}
+[data-color='7'] {
+  --q-track: #b9b6ab;
+}
+
+* {
+  box-sizing: border-box;
+}
+html,
+body,
+#root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--q-gap);
+  color: var(--vn-text);
+  font: 400 var(--vn-font-size) / 1.4 var(--vn-font);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+h2,
+h3,
+h4,
+p,
+ul,
+dl,
+dd {
+  margin: 0;
+  padding: 0;
+}
+h3 {
+  font-size: inherit;
+  font-weight: 500;
+}
+h4 {
+  font-size: inherit;
+  font-weight: 400;
+  color: var(--vn-text-inert);
+}
+ul {
+  list-style: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+}
+:focus-visible {
+  outline: var(--vn-ring-width) solid var(--vn-focus);
+  outline-offset: 1px;
+}
+
+.shell {
+  display: grid;
+  grid-template-rows: 34px minmax(0, 1fr) minmax(284px, 40%);
+  gap: var(--q-gap-size);
+  height: 100%;
+  padding: var(--q-gap-size);
+}
+.shell > main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 292px;
+  gap: var(--q-gap-size);
+  min-height: 0;
+}
+.topbar,
+.arrange,
+.side,
+.bottom {
+  background: var(--vn-panel);
+}
+.arrange,
+.bottom {
+  overflow: hidden;
+}
+.spacer {
+  flex: 1;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--vn-gap-control);
+}
+.row.wrap {
+  flex-wrap: wrap;
+}
+.muted,
+.note-text {
+  color: var(--vn-text-muted);
+}
+.note-text[data-tone='error'],
+small[data-tone='error'] {
+  color: var(--vn-error);
+}
+.empty {
+  display: grid;
+  place-items: center;
+  padding: var(--vn-gap-section);
+  color: var(--vn-text-muted);
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--vn-gap-section);
+  padding: 0 var(--vn-gap-control);
+  white-space: nowrap;
+}
+.topbar .group {
+  display: flex;
+  align-items: center;
+  gap: var(--vn-gap-related);
+  min-width: 0;
+}
+.topbar .group:first-child {
+  flex: 1 1 0;
+}
+.topbar .group.end {
+  flex: 1 1 0;
+  justify-content: flex-end;
+}
+.vn .project-name {
+  width: 150px;
+  flex: none;
+}
+.save-status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vn-text-inert);
+}
+.save-status i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: var(--vn-text-inert);
+  vertical-align: middle;
+}
+.save-status[data-status='conflict'],
+.save-status[data-status='failed'] {
+  color: var(--vn-error);
+}
+.audio-error {
+  max-width: 180px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--vn-error);
+}
+/* the transport reads as one instrument: a lit display between the tempo and the keys */
+.transport-keys {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.vn .transport-keys .vn-btn,
+.vn .transport-keys .toggle .vn-toggle-button {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 22px;
+  padding: 0;
+}
+.vn .transport-keys .play[aria-pressed='true'] {
+  background: var(--vn-text);
+  color: var(--q-ink);
+}
+.position {
+  display: flex;
+  align-items: center;
+  height: 22px;
+  background: var(--vn-text);
+  color: var(--q-ink);
+  font-family: var(--q-mono);
+}
+.position span {
+  padding: 0 8px;
+}
+.position span:first-child {
+  min-width: 82px;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 22px;
+  text-align: right;
+}
+.position span:last-child {
+  min-width: 66px;
+  border-left: 1px solid #b9b5a8;
+  color: #55534b;
+  text-align: right;
+}
+.field-tempo {
+  width: 80px;
+}
+.field-master {
+  width: 84px;
+}
+.field-zoom {
+  width: 90px;
+}
+
+/* controls */
+.vn .vn-num-box {
+  font-family: var(--q-mono);
+  font-size: 10px;
+}
+.vn .vn-num-bar {
+  background: var(--q-amount);
+}
+.vn .vn-num[data-dragging] .vn-num-bar {
+  background: color-mix(in srgb, var(--vn-text) 30%, transparent);
+}
+.vn .vn-toggle-switch,
+.vn .vn-toggle-switch::after,
+.vn .vn-toggle-knob {
+  border-radius: 0;
+}
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+}
+.toggle button {
+  font-weight: 500;
+}
+.vn .toggle .vn-toggle-button {
+  width: var(--vn-control-height);
+}
+.vn .toggle[data-tone='mute'] .vn-toggle-button[data-on] {
+  background: var(--q-mute);
+  color: #1a1204;
+}
+.vn .toggle[data-tone='solo'] .vn-toggle-button[data-on] {
+  background: var(--vn-text);
+  color: var(--q-ink);
+}
+.menu-button.menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.menu-button svg {
+  flex: none;
+  opacity: 0.6;
+}
+.menu-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu {
+  position: fixed;
+  z-index: 20;
+  min-width: 120px;
+  max-height: 320px;
+  overflow: auto;
+  padding: 4px;
+  background: var(--vn-control);
+  box-shadow: var(--q-float);
+}
+.menu button {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+  width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  align-items: center;
+  border: 0;
+  background: none;
+  text-align: left;
+  white-space: nowrap;
+}
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--vn-accent);
+  color: var(--vn-accent-fg);
+  outline: 0;
+}
+.menu button[aria-selected='true']:not(:hover, :focus-visible) {
+  color: var(--vn-accent-line);
+}
+.menu kbd {
+  font: inherit;
+  opacity: 0.65;
+}
+
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  width: 110px;
+}
+.meter-scale {
+  position: relative;
+  flex: 1;
+  height: 8px;
+  overflow: hidden;
+  background: var(--q-pit);
+}
+.meter-fill {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    var(--vn-text) 0 81%,
+    var(--q-level-high) 82% 90%,
+    var(--q-level-over) 91%
+  );
+}
+.meter[data-vertical] {
+  flex-direction: column-reverse;
+  align-items: stretch;
+}
+.meter[data-vertical] .meter-scale {
+  height: auto;
+}
+.meter[data-vertical] .meter-fill {
+  background: linear-gradient(
+    0deg,
+    var(--vn-text) 0 81%,
+    var(--q-level-high) 82% 90%,
+    var(--q-level-over) 91%
+  );
+}
+.meter-clip {
+  width: 8px;
+  height: 8px;
+  padding: 0;
+  border: 0;
+  background: var(--q-pit);
+}
+.meter-clip[data-on] {
+  background: var(--q-level-over);
+}
+
+/* a knob over its number: a machined cap with a printed scale around it */
+.knob {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+}
+.knob .vn-knob-body {
+  fill: #2c2c2a;
+  stroke: #4a4a46;
+  stroke-width: 2;
+}
+.knob .vn-knob-track {
+  stroke: #6e6c63;
+  stroke-width: 7;
+  stroke-dasharray: 2 17.4;
+}
+.knob .vn-knob-value {
+  stroke: var(--vn-text);
+  stroke-width: 4;
+}
+.knob .vn-knob-pointer {
+  stroke: var(--vn-accent);
+}
+/* a value around zero: the arc starts in the middle */
+.knob[data-bipolar] .vn-knob-value {
+  display: none;
+}
+.knob-arc {
+  position: absolute;
+  top: 0;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: var(--vn-text);
+  stroke-width: 4;
+  pointer-events: none;
+}
+.knob .vn-knob-readout {
+  display: none;
+}
+.knob .vn-num {
+  width: 100%;
+}
+.knob .vn-num-bar,
+.knob .vn-num-zero {
+  display: none;
+}
+.fader {
+  position: relative;
+  width: 22px;
+  cursor: ns-resize;
+  touch-action: none;
+}
+.fader::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 10px;
+  width: 2px;
+  background: var(--q-pit);
+}
+.fader i {
+  position: absolute;
+  left: 1px;
+  width: 20px;
+  height: 12px;
+  margin-bottom: -6px;
+  background: linear-gradient(#3a3a37 0 5px, var(--vn-text) 5px 7px, #2c2c2a 7px);
+  box-shadow: 0 0 0 1px var(--q-pit);
+}
+.fader:hover i {
+  filter: brightness(1.15);
+}
+
+.playhead {
+  position: absolute;
+  z-index: 4;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 1px;
+  background: var(--q-playhead);
+  pointer-events: none;
+}
+.toast {
+  position: fixed;
+  z-index: 30;
+  bottom: 16px;
+  left: 50%;
+  display: flex;
+  gap: 12px;
+  max-width: 640px;
+  padding: 10px 12px;
+  transform: translateX(-50%);
+  background: var(--vn-control);
+  box-shadow: var(--q-float);
+}
+.problems li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.problems code {
+  font: inherit;
+  color: var(--vn-error);
+}
+.problems small {
+  font-size: inherit;
+  color: var(--vn-text-inert);
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "name": "quartzer",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Browser-based sound authoring for game SFX and music, editable by hand and by agents.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && vite build",
+    "preview": "vite preview",
+    "quartzer": "tsx src/cli/main.ts",
+    "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
+    "lint": "oxlint --deny-warnings",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "check:design": "node scripts/check-design-portable.mjs",
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:design && npm run test"
+  },
+  "dependencies": {
+    "@fontsource/geist": "^5.3.1",
+    "@fontsource/geist-mono": "^5.3.1",
+    "fflate": "^0.8.4",
+    "immer": "^11.2.26",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vernia-ui": "^0.5.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "oxlint": "^1.99.0",
+    "prettier": "^3.10.3",
+    "tsx": "^4.23.16",
+    "typescript": "~7.1",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

@@ -1,0 +1,95 @@
+# Quartzer
+
+ゲームの効果音（SE）と BGM を作る、ブラウザで動く音源制作環境。画面での編集と、Claude Code などの外部エージェントによる編集が、同じコマンドと同じ検証を通る。
+
+```sh
+npm install
+npm run dev          # http://127.0.0.1:5210/
+```
+
+本番ビルドは `npm run build` → `npm run preview`（<http://127.0.0.1:5211/>）。Node.js 22 以上と、Chrome などの Chromium 系ブラウザを使う。Safari と Firefox では確認していない。
+
+## SE を作る
+
+1. 開始画面で **One-shot** を選ぶ。500 ms のクリップが 1 つある。
+2. 下の **Piano roll** タブ → グリッドをダブルクリックしてノートを置く。Space で再生、もう一度 Space で停止。
+3. **Devices** タブのノブで音色を決める（フィルターはグラフもドラッグできる）。変えてよいパラメータのノブの右の波形ボタンを押すと、右の **Candidates** に範囲と 4 候補が出る。
+4. 候補の波形を押して聴く。**Match loudness** がオンの間は、聴く音量だけが揃う（書き出すファイルの音量は変わらない）。
+5. 残したい値は範囲の右の鍵で固定し、Seed の右のボタンで引き直す。
+6. **Adopt** で採用、**Keep** で Seed と値を名前つきで保存する。**Export 4** は 4 候補を ZIP の WAV で保存する。
+7. 1 本だけ書き出すときは右上の **Export** → **Clip** → **Render** → **Save WAV**。
+
+## BGM を作る
+
+1. 開始画面で **Loop** を選ぶ（3 トラック、120 BPM、2 小節のクリップ）。
+2. アレンジのクリップを選び、**Piano roll** タブで打ち込む。下端の棒がベロシティ。
+3. Cmd+D でクリップを後ろに複製する（Alt を押しながらドラッグでも複製）。ルーラーの上の帯をドラッグしてループ範囲を決める。
+4. 規則で作るときは右の **Add pattern**（音階と Seed からノートを作る）と **Add humanize**（ベロシティとタイミングの揺れ、アクセント、スウィング）。手で直したノートは自動でロックされ、Seed を変えても残る。**Bake** で普通のノートに変わる。
+5. **Devices** で Filter / Drive / Delay / Reverb を足し、**Automation** でダブルクリックして点を置く。**Mixer** で音量、パン、Mute、Solo。
+6. **Export** → **Loop range** → **Seamless loop**。**Stems** を選ぶとトラックごとの WAV になる。**Play seam** で末尾と先頭のつなぎ目を聴く。
+
+ノブとフェーダーは上下のドラッグ、数値は左右のドラッグかクリックして入力。どれもダブルクリックで初期値。主なキー: Space 再生/停止、Cmd+Z / Shift+Cmd+Z、Delete、Cmd+D 複製、Cmd+A ノートを全選択、矢印でノート移動、Cmd+S で JSON 保存。グリッドへの吸着は Cmd を押している間だけ外れる。
+
+## Claude Code から編集する
+
+画面でプロジェクトを保存し（左上の **Quartzer** → **Save as JSON**）、CLI で読んで編集ファイルを作る。
+
+```sh
+npm run quartzer -- inspect song.quartzer.json             # ID、revision、現在値
+npm run quartzer -- commands track                         # コマンド、型、単位、範囲
+npm run quartzer -- apply song.quartzer.json edits.json --dry-run
+npm run quartzer -- render song.quartzer.json --range loop # 長さ、ピーク、無音の確認
+```
+
+`edits.json` の例。全件が通ったときだけ反映される。
+
+```json
+{
+  "expectedRevision": 12,
+  "label": "Lower the bass, open its filter",
+  "commands": [
+    { "op": "track.update", "trackId": "bass", "gain": -8 },
+    { "op": "device.update", "deviceId": "bass-synth", "params": { "cutoff": 1800 } }
+  ]
+}
+```
+
+画面で採用するには **Quartzer** → **Apply edit file…** でファイルを選び、変更の一覧を見て **Apply**。1 回の Cmd+Z で全部戻る。CLI だけで完結させるときは `--out edited.quartzer.json` を付け、画面の **Open…** で開く。
+
+そのまま動く例は [examples/](examples/) にある。エージェント向けの手順は [AGENTS.md](AGENTS.md)。
+
+## 実装済み
+
+- トラック、クリップ（小節 / 秒）、ピアノロール、ベロシティ、クリップ複製、ループ、Mute / Solo、ミキサー、オートメーション
+- 8 ボイスのシンセ、Filter / Drive / Delay / Reverb
+- 規則による生成: 4 候補（Seed、範囲、固定、採用、保存）、パターン、ヒューマナイズ、Bake
+- WAV（16 / 24 bit、48 / 44.1 kHz、ミックス / ステム / クリップ / 候補一括）。書き出し結果の波形、長さ、ピーク、無音、クリップの検出
+- 自動保存（IndexedDB）、JSON の保存と読み込み、別タブや別ファイルとの競合表示、Undo / Redo
+- CLI（取得、検証、dry-run、適用、差分、書き出し）と画面での編集ファイルの採用
+- 外部のプログラムが時刻・拍・イベント・値を読む境界（`window.quartzer`、読み取り専用）
+
+## 未実装
+
+サンプラー、オーディオの録音と取り込み、MIDI 入出力、Session View、Modulator、ノード編集、テンポ変化と 4/4 以外の拍子、MCP や開いているタブへの直接接続、ゲーム用の再生 SDK、render-riff との連携本体、デスクトップアプリ。
+
+## 既知の制限
+
+- **音は聴いて確かめていない。** 波形と数値（長さ、ピーク、無音、不連続）だけを検査した。音色と音量バランスは人が聴いて判断する必要がある。
+- オートメーションの点は拍の位置で持つ。秒で置いた SE に付けると、BPM を変えたとき位置がずれる。
+- 再生や書き出しの開始位置より前に始まったノートは鳴らない。
+- 書き出しは 10 分まで。16 bit への変換でディザを加えない。
+- プロジェクトはこのブラウザに保存される。サイトのデータを消すと失われるので、残すものは JSON で保存する。
+- 同じ入力から同じになるのはノートと値で、ブラウザが違うと WAV の内容が 1 サンプル単位で一致するとは限らない。
+
+## 検査
+
+```sh
+npm run check        # 整形、lint、型、設計文書、単体テスト
+npm run test:e2e     # 本番ビルドと dev サーバーを Chrome で操作する
+```
+
+結果（2026-12-24、macOS、Chrome）: 単体テスト 54 件、ブラウザ操作テスト 13 件がすべて成功。内容は [docs/architecture.md](docs/architecture.md#受け入れテスト)。
+
+## 文書
+
+[docs/README.md](docs/README.md) に一覧がある。

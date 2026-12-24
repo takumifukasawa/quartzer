@@ -1,0 +1,59 @@
+{
+  "expectedRevision": 0,
+  "label": "Eight-bar sketch in A minor",
+  "commands": [
+    { "op": "loop.set", "enabled": true, "start": 0, "end": 30720 },
+    { "op": "clip.update", "clipId": "lead-1", "duration": 30720 },
+    {
+      "op": "pattern.add",
+      "id": "lead-pattern",
+      "clipId": "lead-1",
+      "seed": 21,
+      "scale": "minor pentatonic",
+      "root": 69,
+      "step": 480,
+      "density": 0.55
+    },
+    {
+      "op": "humanize.add",
+      "id": "lead-feel",
+      "clipId": "lead-1",
+      "seed": 4,
+      "velocity": 10,
+      "timing": 8
+    },
+    {
+      "op": "note.add",
+      "clipId": "bass-1",
+      "id": "bass-a",
+      "pitch": 33,
+      "start": 0,
+      "duration": 1800,
+      "velocity": 105
+    },
+    {
+      "op": "note.add",
+      "clipId": "bass-1",
+      "id": "bass-g",
+      "pitch": 31,
+      "start": 3840,
+      "duration": 1800,
+      "velocity": 100
+    },
+    { "op": "clip.duplicate", "clipId": "bass-1", "id": "bass-2", "start": 7680 },
+    { "op": "clip.duplicate", "clipId": "bass-1", "id": "bass-3", "start": 15360 },
+    { "op": "clip.duplicate", "clipId": "bass-1", "id": "bass-4", "start": 23040 },
+    { "op": "device.add", "id": "lead-delay", "trackId": "lead", "type": "delay" },
+    { "op": "track.update", "trackId": "lead", "gain": -6, "pan": 0.15 },
+    {
+      "op": "automation.add",
+      "id": "lead-cutoff",
+      "trackId": "lead",
+      "target": { "kind": "device", "deviceId": "lead-synth", "param": "cutoff" },
+      "points": [
+        { "tick": 0, "value": 600 },
+        { "tick": 30720, "value": 6000 }
+      ]
+    }
+  ]
+}

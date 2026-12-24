@@ -1,0 +1,243 @@
+.arrange {
+  display: grid;
+  grid-template-rows: 28px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.arrange-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--vn-gap-related);
+  padding: 0 var(--vn-gap-control);
+}
+.arrange-body {
+  position: relative;
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  align-content: start;
+  min-height: 0;
+  overflow: hidden auto;
+  background: var(--q-well);
+}
+.arrange-body > .empty {
+  position: absolute;
+  inset: 36px 0 0 232px;
+}
+.track-headers {
+  padding-top: 32px;
+  background: var(--vn-panel);
+  min-height: 100%;
+}
+.track-header {
+  position: relative;
+  display: grid;
+  grid-template-rows: 18px 1fr;
+  height: 60px;
+  padding-right: 9px;
+  border-bottom: 1px solid var(--q-gap);
+}
+.track-header[data-selected] {
+  background: var(--q-selected);
+}
+.track-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--vn-text);
+}
+/* the number carries the colour of the track */
+.track-title b {
+  align-self: stretch;
+  width: 18px;
+  background: var(--q-track);
+  color: var(--q-on-track);
+  font-weight: 500;
+  line-height: 18px;
+  text-align: center;
+}
+.track-name {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: none;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vn .track-title .vn-icon-btn {
+  color: inherit;
+  opacity: 0;
+}
+.vn .track-title .vn-icon-btn:is(:hover, :focus-visible),
+.track-header:hover .track-title .vn-icon-btn {
+  opacity: 0.75;
+}
+.vn .track-title .vn-icon-btn:hover {
+  background: var(--vn-control);
+}
+.track-line {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 0 6px;
+}
+.track-header > .meter {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 8px;
+}
+
+.arrange-scroll {
+  position: relative;
+  overflow: auto hidden;
+  min-height: 100%;
+}
+.ruler {
+  position: relative;
+  z-index: 3;
+  height: 32px;
+  background: var(--vn-panel);
+  user-select: none;
+}
+.loop-strip {
+  position: relative;
+  height: 12px;
+  overflow: hidden;
+  cursor: crosshair;
+}
+.loop-range {
+  position: absolute;
+  inset-block: 2px;
+  background: var(--vn-control-hover);
+  cursor: grab;
+}
+.loop-range[data-on] {
+  background: color-mix(in srgb, var(--vn-text) 32%, transparent);
+}
+.loop-range[data-active] {
+  background: var(--vn-accent);
+}
+.loop-range i {
+  position: absolute;
+  inset-block: 0;
+  width: 6px;
+  cursor: ew-resize;
+  background: var(--vn-text-inert);
+}
+.loop-range[data-on] i {
+  background: var(--vn-text);
+}
+.loop-range i[data-loop='start'] {
+  left: 0;
+}
+.loop-range i[data-loop='end'] {
+  right: 0;
+}
+.ruler-labels {
+  font-family: var(--q-mono);
+  font-size: 10px;
+  position: relative;
+  height: 20px;
+  overflow: hidden;
+  color: var(--vn-text-muted);
+  cursor: pointer;
+}
+.ruler-labels span {
+  position: absolute;
+  top: 1px;
+  padding-left: 4px;
+  border-left: 1px solid var(--vn-text-inert);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.cursor-mark {
+  position: absolute;
+  bottom: 0;
+  margin-left: -5px;
+  border: 5px solid transparent;
+  border-top: 7px solid var(--q-playhead);
+  border-bottom: 0;
+  pointer-events: none;
+}
+.lanes {
+  position: relative;
+}
+.lane {
+  position: relative;
+  height: 60px;
+  border-bottom: 1px solid var(--q-gap);
+}
+.lane[data-selected] {
+  background: rgb(255 255 255 / 0.05);
+}
+.loop-shade {
+  position: absolute;
+  top: 32px;
+  bottom: 0;
+  background: var(--q-loop-shade);
+  pointer-events: none;
+}
+
+.clip {
+  position: absolute;
+  inset-block: 1px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: color-mix(in oklab, var(--q-track) 13%, var(--q-well));
+  box-shadow:
+    inset 3px 0 var(--q-track),
+    inset 0 0 0 1px color-mix(in oklab, var(--q-track) 28%, var(--q-well));
+  color: var(--q-track);
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.clip-name {
+  padding: 0 6px 0 9px;
+  overflow: hidden;
+  color: #d8d4c8;
+  font-weight: 500;
+  line-height: 17px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.clip-name i {
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  vertical-align: middle;
+}
+.clip svg {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  fill: var(--q-track);
+}
+/* the outline and the notes turn light */
+.clip[data-selected] {
+  background: color-mix(in oklab, var(--q-track) 24%, var(--q-well));
+  box-shadow:
+    inset 3px 0 var(--q-track),
+    inset 0 0 0 1px var(--vn-text);
+}
+.clip[data-selected] svg {
+  fill: color-mix(in oklab, var(--q-track) 55%, #fff);
+}
+.clip[data-selected] .clip-name {
+  color: #fff;
+}
+.clip-edge {
+  position: absolute;
+  inset-block: 0;
+  right: 0;
+  width: 7px;
+  max-width: 34%;
+  cursor: ew-resize;
+}

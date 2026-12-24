@@ -1,0 +1,500 @@
+.bottom {
+  display: grid;
+  grid-template-rows: 26px minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.bottom-tabs {
+  display: flex;
+  border-bottom: 1px solid var(--q-rule);
+  background: var(--vn-panel);
+  align-items: center;
+  gap: var(--vn-gap-section);
+  padding: 0 var(--vn-gap-control);
+}
+.bottom-target {
+  padding: 0 8px;
+  background: color-mix(in oklab, var(--q-track) 26%, var(--q-well));
+  color: color-mix(in oklab, var(--q-track) 60%, #fff);
+  font-weight: 500;
+  line-height: 16px;
+}
+.tools {
+  display: flex;
+  align-items: center;
+  gap: var(--vn-gap-related);
+  height: 28px;
+  padding: 0 var(--vn-gap-control);
+  white-space: nowrap;
+}
+.tools label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--vn-text-muted);
+}
+.vn .clip-name-field {
+  width: 140px;
+  flex: none;
+}
+.field-length > :last-child {
+  width: 96px;
+}
+.field-velocity > :last-child,
+.field-point {
+  width: 84px;
+}
+
+/* piano roll */
+.piano {
+  display: grid;
+  grid-template-rows: 28px minmax(0, 1fr);
+  min-height: 0;
+}
+.piano-scroll {
+  position: relative;
+  overflow: auto;
+  background: var(--q-well);
+}
+.piano-inner {
+  display: flex;
+}
+.keys {
+  position: sticky;
+  z-index: 5;
+  left: 0;
+  flex: none;
+  width: 52px;
+  background: var(--q-well-raised);
+}
+.keys button {
+  display: block;
+  width: 100%;
+  height: 14px;
+  padding: 0 5px;
+  border: 0;
+  border-bottom: 1px solid rgb(0 0 0 / 0.35);
+  background: var(--q-key-white);
+  color: var(--q-ink);
+  font-family: var(--q-mono);
+  font-size: 10px;
+  line-height: 13px;
+  text-align: right;
+}
+.keys button[data-black] {
+  background: var(--q-key-black);
+}
+.keys button:active {
+  background: var(--vn-accent);
+}
+.notes {
+  position: relative;
+  user-select: none;
+  touch-action: none;
+}
+.notes::before {
+  /* rows of the black keys, twelve pitches per repeat; the top row is G */
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 14px,
+    rgb(0 0 0 / 0.24) 14px 28px,
+    transparent 28px 56px,
+    rgb(0 0 0 / 0.24) 56px 70px,
+    transparent 70px 84px,
+    rgb(0 0 0 / 0.24) 84px 98px,
+    transparent 98px 111px,
+    var(--q-grid-major) 111px 112px,
+    transparent 112px 126px,
+    rgb(0 0 0 / 0.24) 126px 140px,
+    transparent 140px 154px,
+    rgb(0 0 0 / 0.24) 154px 168px
+  );
+  pointer-events: none;
+}
+.notes[data-draw] {
+  cursor: crosshair;
+}
+.note {
+  position: absolute;
+  padding: 0 4px;
+  overflow: hidden;
+  background: var(--q-track);
+  color: var(--q-on-track);
+  font-size: 10px;
+  line-height: 13px;
+  cursor: grab;
+}
+.note::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 6px;
+  max-width: 34%;
+  cursor: ew-resize;
+}
+/* made by a rule: hatched. Locked: a dark bar at the left */
+.note[data-generated] {
+  background: repeating-linear-gradient(
+    135deg,
+    var(--q-track) 0 3px,
+    color-mix(in srgb, var(--q-track) 72%, #000) 3px 6px
+  );
+}
+.note[data-locked] {
+  border-left: 3px solid var(--q-on-track);
+  outline: 1px solid var(--q-track);
+  outline-offset: -1px;
+}
+.note[data-selected] {
+  background: color-mix(in srgb, var(--q-track) 45%, #fff);
+  opacity: 1 !important;
+  box-shadow: 0 0 0 1px #fff;
+}
+.select-box {
+  position: absolute;
+  border: 1px solid var(--vn-accent-line);
+  background: color-mix(in srgb, var(--vn-accent) 15%, transparent);
+  pointer-events: none;
+}
+.notes > .empty {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+}
+.velocity {
+  position: sticky;
+  z-index: 6;
+  bottom: 0;
+  background: var(--q-well-raised);
+  touch-action: none;
+}
+.velocity > span {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  display: block;
+  height: 100%;
+  padding: 4px 5px;
+  background: var(--q-well-raised);
+  color: var(--vn-text-inert);
+  text-align: right;
+}
+.velocity-bar {
+  position: absolute;
+  bottom: 0;
+  width: 9px;
+  height: 100%;
+  margin-left: -1px;
+  cursor: ns-resize;
+}
+.velocity-bar i {
+  position: absolute;
+  bottom: 0;
+  left: 1px;
+  width: 3px;
+  background: var(--q-track);
+}
+.velocity-bar i::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -1px;
+  width: 7px;
+  height: 3px;
+  background: inherit;
+}
+.velocity-bar[data-selected] i {
+  background: #fff;
+}
+
+/* titles are printed on the case */
+.device h3,
+.device-group h4,
+.section h3,
+.strip h3 {
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* devices: a chain of units, as tall as the panel */
+.devices {
+  display: flex;
+  gap: var(--q-gap-size);
+  padding: var(--q-gap-size) 0;
+  overflow: auto;
+  background: var(--q-gap);
+}
+.device {
+  display: grid;
+  flex: none;
+  grid-template-rows: 22px minmax(0, 1fr);
+  min-height: 246px;
+  overflow: hidden;
+  background: var(--vn-panel);
+}
+.device > header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--q-rule);
+}
+/* nearly always on: a lit sign, not a filled key */
+.vn .device > header .toggle .vn-toggle-button[data-on] {
+  background: none;
+  color: var(--vn-accent);
+}
+.device[data-off] .device-groups {
+  opacity: 0.45;
+}
+.device-groups {
+  display: flex;
+}
+.device-group {
+  display: grid;
+  grid-template-rows: 18px 56px auto;
+  align-content: start;
+  gap: 5px;
+  width: 152px;
+  padding: 5px 6px;
+}
+.device-group + .device-group {
+  border-left: 1px solid var(--q-gap);
+}
+.device-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.device-group-head .menu-button {
+  margin-left: auto;
+}
+.graph {
+  display: block;
+  width: 100%;
+  height: 56px;
+  overflow: hidden;
+  background: var(--q-pit);
+}
+.graph path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.graph .graph-grid {
+  stroke: rgb(255 255 255 / 0.07);
+}
+.graph .graph-fill {
+  fill: color-mix(in srgb, var(--vn-text) 7%, transparent);
+}
+.graph .graph-line {
+  stroke: var(--vn-text);
+  stroke-width: 1.25;
+}
+.graph[data-graph='filter'] {
+  cursor: move;
+  touch-action: none;
+}
+.params {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 4px;
+}
+.param {
+  position: relative;
+  display: grid;
+  gap: 1px;
+  min-width: 0;
+}
+.param > span:first-child {
+  overflow: hidden;
+  color: var(--vn-text-muted);
+  line-height: 14px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.param > .toggle {
+  position: absolute;
+  top: 15px;
+  right: 0;
+}
+.vn .param > .toggle .vn-toggle-button {
+  width: 16px;
+  height: 16px;
+}
+.vn .param > .toggle .vn-toggle-button:not([data-on]) {
+  background: none;
+  color: var(--vn-text-inert);
+}
+.vn .param > .toggle .vn-toggle-button:not([data-on]):hover {
+  background: var(--vn-control);
+}
+/* the lane decides the value now, not the knob */
+.param[data-automated]::before {
+  content: '';
+  position: absolute;
+  top: 17px;
+  left: 5px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--q-level-over);
+}
+.devices > .menu-button {
+  flex: none;
+}
+
+/* automation */
+.automation {
+  display: grid;
+  grid-template-rows: 28px minmax(0, 1fr);
+  min-height: 0;
+}
+.curve {
+  position: relative;
+  overflow: hidden;
+  background-color: var(--q-well);
+  user-select: none;
+  touch-action: none;
+}
+.curve svg {
+  position: absolute;
+  inset: 0;
+}
+.curve path {
+  fill: none;
+  stroke: var(--vn-accent-line);
+  stroke-width: 1.5;
+}
+.curve path[data-off] {
+  stroke: var(--vn-text-inert);
+  stroke-dasharray: 4 4;
+}
+.curve circle {
+  fill: var(--q-well);
+  stroke: var(--vn-accent-line);
+  stroke-width: 1.5;
+  cursor: grab;
+}
+.curve circle[data-selected] {
+  fill: var(--vn-accent-line);
+  stroke: #fff;
+}
+.curve-max,
+.curve-min {
+  font-family: var(--q-mono);
+  font-size: 10px;
+  position: absolute;
+  left: 6px;
+  color: var(--vn-text-inert);
+  pointer-events: none;
+}
+.curve-max {
+  top: 4px;
+}
+.curve-min {
+  bottom: 4px;
+}
+.curve > .empty {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+/* mixer */
+.mixer {
+  display: flex;
+  gap: var(--q-gap-size);
+  min-height: 0;
+  padding: var(--q-gap-size) 0;
+  overflow: auto hidden;
+  background: var(--q-gap);
+}
+.strip {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 5px;
+  width: 84px;
+  padding: 0 6px 6px;
+  overflow: hidden;
+  background: var(--vn-panel);
+}
+.strip[data-selected] {
+  background: var(--q-selected);
+}
+.strip h3 {
+  flex: none;
+  margin: 0 -6px;
+  padding: 0 6px;
+  overflow: hidden;
+  border-top: 3px solid var(--q-track, var(--vn-text-inert));
+  background: var(--vn-panel);
+  line-height: 19px;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.strip.master {
+  margin-left: 6px;
+}
+.strip .vn-num {
+  flex: none;
+}
+.levels {
+  position: relative;
+  display: flex;
+  flex: 1;
+  gap: 3px;
+  min-height: 60px;
+  margin: 7px 0 6px;
+}
+.levels > .meter {
+  position: relative;
+  width: 10px;
+}
+/* beside the scale, so that the scale keeps the fader's height */
+.levels .meter-clip {
+  position: absolute;
+  top: -10px;
+  width: 10px;
+}
+.marks {
+  position: relative;
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  color: var(--vn-text-inert);
+  font-family: var(--q-mono);
+  font-size: 10px;
+  list-style: none;
+}
+.marks li {
+  position: absolute;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 10px;
+  margin-bottom: -5px;
+}
+.marks li::before {
+  content: '';
+  width: 4px;
+  height: 1px;
+  background: currentColor;
+}
+.strip-toggles {
+  display: flex;
+  justify-content: center;
+  gap: 3px;
+}
+.vn .strip-toggles .vn-toggle-button {
+  width: 32px;
+}

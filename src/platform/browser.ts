@@ -1,0 +1,87 @@
+import type { Platform, StoredProject } from './types.ts';
+
+const DB = 'quartzer';
+const PROJECTS = 'projects';
+const META = 'meta';
+
+const done = <T>(r: IDBRequest<T>): Promise<T> =>
+  new Promise((resolve, reject) => {
+    r.onsuccess = () => resolve(r.result);
+    r.onerror = () => reject(r.error ?? new Error('Storage failed'));
+  });
+
+function open(): Promise<IDBDatabase> {
+  const request = indexedDB.open(DB, 1);
+  request.onupgradeneeded = () => {
+    request.result.createObjectStore(PROJECTS);
+    request.result.createObjectStore(META);
+  };
+  return done(request);
+}
+
+/** IndexedDB, file inputs and downloads. */
+export function createBrowserPlatform(): Platform {
+  let db: Promise<IDBDatabase> | null = null;
+  const database = () => {
+    db ??= open().catch((e: unknown) => {
+      db = null;
+      throw e;
+    });
+    return db;
+  };
+  const load = async (id: string): Promise<StoredProject | null> => {
+    const tx = (await database()).transaction(PROJECTS);
+    return ((await done(tx.objectStore(PROJECTS).get(id))) as StoredProject | undefined) ?? null;
+  };
+  return {
+    load,
+    loadLast: async () => {
+      const tx = (await database()).transaction(META);
+      const id = (await done(tx.objectStore(META).get('last'))) as string | undefined;
+      return id ? load(id) : null;
+    },
+    list: async () => {
+      const tx = (await database()).transaction(PROJECTS);
+      const all = (await done(tx.objectStore(PROJECTS).getAll())) as StoredProject[];
+      return all
+        .map(({ project, savedAt }) => ({ id: project.id, name: project.name, savedAt }))
+        .sort((a, b) => b.savedAt - a.savedAt);
+    },
+    save: async (project, expected) => {
+      const tx = (await database()).transaction([PROJECTS, META], 'readwrite');
+      const store = tx.objectStore(PROJECTS);
+      const finished = new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onabort = () => reject(tx.error ?? new Error('Storage failed'));
+      });
+      const other = (await done(store.get(project.id))) as StoredProject | undefined;
+      if (other && other.stamp !== expected) return { ok: false, other };
+      const stamp = crypto.randomUUID();
+      store.put({ project, savedAt: Date.now(), stamp } satisfies StoredProject, project.id);
+      tx.objectStore(META).put(project.id, 'last');
+      await finished;
+      return { ok: true, stamp };
+    },
+    openText: (accept) =>
+      new Promise((resolve, reject) => {
+        const input = document.createElement('input');
+        input.type = 'file';
+        input.accept = accept;
+        input.oncancel = () => resolve(null);
+        input.onchange = () => {
+          const file = input.files?.[0];
+          if (!file) resolve(null);
+          else file.text().then((text) => resolve({ name: file.name, text }), reject);
+        };
+        input.click();
+      }),
+    saveFile: async (name, data, type) => {
+      const url = URL.createObjectURL(new Blob([data], { type }));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    },
+  };
+}

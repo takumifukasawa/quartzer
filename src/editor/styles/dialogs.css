@@ -1,0 +1,162 @@
+.dialog {
+  max-width: calc(100vw - 48px);
+  max-height: calc(100vh - 48px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  background: var(--vn-panel);
+  color: inherit;
+  box-shadow: var(--q-float);
+}
+.dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.dialog::backdrop {
+  background: rgb(0 0 0 / 0.5);
+}
+.dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 16px 6px;
+}
+.dialog h2 {
+  font-size: 14px;
+  font-weight: 500;
+}
+.dialog-body {
+  display: grid;
+  align-content: start;
+  gap: var(--vn-gap-control);
+  padding: 6px 16px 16px;
+  overflow: auto;
+}
+.dialog > footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--vn-gap-related);
+  padding: 0 16px 14px;
+}
+.templates {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.templates button {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 92px;
+  padding: 12px;
+  border: 0;
+  background: var(--vn-control);
+  text-align: left;
+  cursor: pointer;
+}
+.templates button:hover {
+  background: var(--vn-control-hover);
+}
+.templates b {
+  font-size: 13px;
+  font-weight: 500;
+}
+.templates span,
+.recent span {
+  color: var(--vn-text-muted);
+}
+.recent button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+.recent button:hover {
+  background: var(--vn-control);
+}
+.recent b {
+  font-weight: 400;
+}
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 12px;
+}
+.facts dt {
+  color: var(--vn-text-muted);
+}
+.dialog textarea {
+  width: 100%;
+  height: 130px;
+  padding: 8px;
+  resize: none;
+  border: 0;
+  background: var(--vn-input);
+  color: inherit;
+  font: inherit;
+}
+.changes {
+  max-height: 260px;
+  overflow: auto;
+}
+.changes table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.changes th {
+  position: sticky;
+  top: 0;
+  background: var(--vn-panel);
+  color: var(--vn-text-muted);
+  font-weight: 400;
+  text-align: left;
+}
+.changes :is(td, th) {
+  padding: 3px 8px 3px 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+.changes td:last-child {
+  color: var(--vn-accent-line);
+}
+.changes tr[data-kind='removed'] td:last-child {
+  color: var(--vn-error);
+}
+.form {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  justify-items: start;
+}
+.form > span {
+  color: var(--vn-text-muted);
+}
+.results {
+  display: grid;
+  gap: 8px;
+}
+.results li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.result-text {
+  display: grid;
+}
+.result-text b {
+  font-weight: 500;
+}
+.result-text span {
+  color: var(--vn-text-muted);
+}
+.result-text em {
+  color: var(--vn-error);
+  font-style: normal;
+}

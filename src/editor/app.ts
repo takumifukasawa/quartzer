@@ -1,0 +1,179 @@
+import { createContext, useContext, useSyncExternalStore } from 'react';
+import { createProject, type Template } from '../commands/templates.ts';
+import type { PlayOptions } from '../engine/core/engine.ts';
+import { compile } from '../engine/compile.ts';
+import { createPlayer, type Player } from '../engine/live/player.ts';
+import { createRenderer, type Renderer } from '../engine/live/renderer.ts';
+import type { Platform } from '../platform/types.ts';
+import { clipDurationSeconds, clipStartSeconds, projectEndSeconds } from '../procedural/resolve.ts';
+import type { Project } from '../project/schema.ts';
+import { secondsToTicks, ticksToSeconds } from '../project/time.ts';
+import { serializeProject } from '../project/validate.ts';
+import { type Autosave, createAutosave } from './store/autosave.ts';
+import { createSession, type Session } from './store/session.ts';
+import { createStore, INITIAL_VIEW, type Store, useValue, type ViewState } from './store/view.ts';
+
+/** what the transport plays: the project from the cursor, or one clip alone */
+type Playing = { kind: 'project' } | { kind: 'clip'; clipId: string; repeat: boolean };
+
+export type App = {
+  platform: Platform;
+  session: Session;
+  autosave: Autosave;
+  view: Store<ViewState>;
+  player: Player;
+  render: Renderer;
+  togglePlay: () => void;
+  /** moves the start position; while playing, playback jumps there */
+  seek: (ticks: number) => void;
+  audition: (clipId: string, repeat: boolean) => void;
+  /** song position in seconds: what is heard, or the start position */
+  position: () => number;
+  create: (template: Template) => Promise<void>;
+  /** opens a project from the app's storage or from a file */
+  open: (project: Project, from: 'storage' | 'file') => Promise<void>;
+  saveJson: () => Promise<void>;
+};
+
+export const fileName = (name: string): string =>
+  name.replace(/[^\p{L}\p{N} ._-]+/gu, '-').trim() || 'quartzer';
+
+const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
+export { randomSeed };
+
+export function createApp(platform: Platform, initial: Project): App {
+  const session = createSession(initial);
+  const autosave = createAutosave(session, platform);
+  const view = createStore<ViewState>(INITIAL_VIEW);
+  const player = createPlayer();
+  const render = createRenderer();
+  let playing: Playing = { kind: 'project' };
+
+  const range = (p: Project): Pick<PlayOptions, 'loop' | 'end'> => {
+    if (playing.kind === 'clip') {
+      const { clipId, repeat } = playing;
+      const clip = p.clips.find((c) => c.id === clipId);
+      if (!clip) return { end: 0 };
+      const start = clipStartSeconds(p, clip);
+      const end = start + clipDurationSeconds(p, clip);
+      return repeat ? { loop: { start, end } } : { end };
+    }
+    const { bpm } = p.tempo;
+    return p.loop.enabled
+      ? { loop: { start: ticksToSeconds(p.loop.start, bpm), end: ticksToSeconds(p.loop.end, bpm) } }
+      : { end: projectEndSeconds(p) };
+  };
+
+  let compiled: Project | null = null;
+  const sync = () => {
+    const p = session.current();
+    if (p === compiled) return;
+    compiled = p;
+    player.setPlan(compile(p));
+    if (player.get().playing) player.setRange(range(p));
+    dropLostSelection(view, p);
+  };
+  session.subscribe(sync);
+  sync();
+
+  const playProject = () => {
+    playing = { kind: 'project' };
+    const p = session.current();
+    const cursor = ticksToSeconds(view.get().cursor, p.tempo.bpm);
+    const r = range(p);
+    // from past the end there is nothing to hear: start over
+    const past = cursor >= (r.loop?.end ?? r.end ?? Infinity);
+    const from = past ? (r.loop?.start ?? 0) : cursor;
+    void player.play({ from, ...r, end: r.loop ? undefined : r.end });
+  };
+
+  const show = (project: Project) => {
+    player.stop();
+    session.replace(project);
+    const clip = project.clips[0];
+    const trackId = clip?.trackId ?? project.tracks[0]?.id ?? null;
+    const seconds = clip?.timeBase === 'seconds';
+    view.set({
+      ...INITIAL_VIEW,
+      trackId,
+      clipId: clip?.id ?? null,
+      tab: clip ? 'notes' : 'devices',
+      time: seconds ? 'seconds' : 'bars',
+      zoom: seconds ? 400 : 60,
+    });
+  };
+
+  return {
+    platform,
+    session,
+    autosave,
+    view,
+    player,
+    render,
+    togglePlay: () => {
+      if (player.get().playing) player.stop();
+      else playProject();
+    },
+    seek: (ticks) => {
+      view.set({ cursor: Math.max(0, Math.round(ticks)) });
+      if (player.get().playing) playProject();
+    },
+    audition: (clipId, repeat) => {
+      const p = session.current();
+      const clip = p.clips.find((c) => c.id === clipId);
+      if (!clip) return;
+      playing = { kind: 'clip', clipId, repeat };
+      const from = clipStartSeconds(p, clip);
+      void player.play({ from, ...range(p), trackIds: [clip.trackId], clipId });
+    },
+    position: () =>
+      player.position() ?? ticksToSeconds(view.get().cursor, session.current().tempo.bpm),
+    create: async (template) => {
+      await autosave.flush();
+      show(createProject(template, `prj_${crypto.randomUUID()}`, randomSeed()));
+      autosave.opened({ stamp: null, stored: false, fileRevision: null });
+    },
+    open: async (project, from) => {
+      await autosave.flush();
+      const stored = await platform.load(project.id).catch(() => null);
+      show(project);
+      autosave.opened({
+        stamp: stored?.stamp ?? null,
+        stored: from === 'storage' && stored !== null,
+        fileRevision: from === 'file' ? project.revision : null,
+      });
+    },
+    saveJson: async () => {
+      const { project } = session.get();
+      await platform.saveFile(
+        `${fileName(project.name)}.quartzer.json`,
+        serializeProject(project),
+        'application/json',
+      );
+      autosave.wroteFile(project.revision);
+    },
+  };
+}
+
+/** a removed track, clip or note cannot stay selected */
+function dropLostSelection(view: Store<ViewState>, p: Project) {
+  const v = view.get();
+  const clip = p.clips.find((c) => c.id === v.clipId);
+  const trackId = p.tracks.some((t) => t.id === v.trackId) ? v.trackId : (p.tracks[0]?.id ?? null);
+  if (trackId !== v.trackId || (v.clipId && !clip))
+    view.set({ trackId, clipId: clip ? v.clipId : null, noteIds: clip ? v.noteIds : [] });
+}
+
+export const AppContext = createContext<App | null>(null);
+export function useApp(): App {
+  const app = useContext(AppContext);
+  if (!app) throw new Error('AppContext is missing');
+  return app;
+}
+export function useProject(): Project {
+  const { session } = useApp();
+  return useSyncExternalStore(session.subscribe, session.current);
+}
+export const useView = <V>(pick: (v: ViewState) => V): V => useValue(useApp().view, pick);
+export const secondsToWholeTicks = (seconds: number, bpm: number): number =>
+  Math.max(0, Math.round(secondsToTicks(seconds, bpm)));

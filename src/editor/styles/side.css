@@ -1,0 +1,136 @@
+.side {
+  display: grid;
+  align-content: start;
+  gap: var(--vn-gap-section);
+  padding: 0 var(--vn-gap-control) var(--vn-gap-section);
+  overflow: hidden auto;
+}
+.section {
+  display: grid;
+  gap: 5px;
+}
+.section.row {
+  display: flex;
+}
+.section-head {
+  display: flex;
+  align-items: center;
+  gap: var(--vn-gap-related);
+}
+.section > h3,
+.section-head {
+  margin: 0 calc(-1 * var(--vn-gap-control)) 2px;
+  padding: 0 var(--vn-gap-control);
+  border-bottom: 1px solid var(--q-rule);
+  line-height: 20px;
+}
+.rule-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+}
+.rule-row > span:first-child {
+  color: var(--vn-text-muted);
+}
+.rule-row .menu-button {
+  width: 100%;
+  justify-content: space-between;
+}
+.vary-item {
+  display: grid;
+  grid-template-columns: 58px 1fr 1fr 18px 18px;
+  align-items: center;
+  gap: 4px;
+}
+.vary-item > span:first-child {
+  overflow: hidden;
+  color: var(--vn-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.candidates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+}
+.candidate {
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 5px;
+  min-width: 0;
+  padding: 5px;
+  background: var(--q-well);
+}
+.candidate[data-heard] {
+  box-shadow: inset 0 0 0 1px var(--vn-accent-line);
+}
+.candidate-play {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+}
+.candidate-play .waveform {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.candidate-play small {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--vn-text-inert);
+}
+.candidate-play b {
+  font-weight: 500;
+}
+.waveform {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  color: var(--vn-text);
+}
+.candidate dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+.candidate dd,
+.candidate small {
+  font-family: var(--q-mono);
+  font-size: 10px;
+}
+.candidate dt {
+  overflow: hidden;
+  color: var(--vn-text-inert);
+  text-overflow: ellipsis;
+}
+.candidate-actions {
+  display: flex;
+  gap: 4px;
+}
+.candidate-actions > * {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+}
+.saved li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 22px;
+}
+.saved li > span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.saved li[data-heard] > span {
+  color: var(--vn-accent-line);
+}

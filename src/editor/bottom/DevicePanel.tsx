@@ -1,0 +1,207 @@
+import type { Command } from '../../commands/batch.ts';
+import {
+  DEVICE_TYPES,
+  deviceDef,
+  type DeviceType,
+  type NumberParam,
+  paramDef,
+} from '../../project/params.ts';
+import type { Device, VariationGenerator } from '../../project/schema.ts';
+import { randomSeed, useApp, useProject } from '../app.ts';
+import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index.tsx';
+import { graphOf } from './device-curves.ts';
+import { DeviceGraph } from './DeviceGraph.tsx';
+
+/** A useful first range around the value: a quarter of the parameter's range to each side. */
+function rangeAround(def: NumberParam, value: number): { min: number; max: number } {
+  const round = (v: number) =>
+    Number(Math.min(def.max, Math.max(def.min, v)).toFixed(def.integer ? 0 : 4));
+  if (def.scale === 'log') {
+    const f = (def.max / def.min) ** 0.2;
+    return { min: round(value / f), max: round(value * f) };
+  }
+  const by = (def.max - def.min) / 4;
+  return { min: round(value - by), max: round(value + by) };
+}
+
+function Param({
+  device,
+  param,
+  variation,
+}: {
+  device: Device;
+  param: string;
+  variation: VariationGenerator | undefined;
+}) {
+  const { session } = useApp();
+  const project = useProject();
+  const def = paramDef(device.type, param);
+  const value = device.params[param];
+  if (!def || value === undefined) return null;
+  const set = (v: number | string): Command[] => [
+    { op: 'device.update', deviceId: device.id, params: { [param]: v } },
+  ];
+  if (def.kind === 'enum')
+    return (
+      <Select
+        label={def.label}
+        items={def.options.map((o) => ({ id: o, label: o }))}
+        value={String(value)}
+        onChange={(o) => session.run(def.label, set(o))}
+      />
+    );
+  const item = variation?.items.find((i) => i.deviceId === device.id && i.param === param);
+  const automated = project.automation.some(
+    (l) =>
+      l.enabled &&
+      l.points.length > 0 &&
+      l.target.kind === 'device' &&
+      l.target.deviceId === device.id &&
+      l.target.param === param,
+  );
+  const vary = (on: boolean) => {
+    if (!on && variation)
+      return session.run('Stop varying', [
+        { op: 'variation.removeItem', generatorId: variation.id, deviceId: device.id, param },
+      ]);
+    const range = { deviceId: device.id, param, ...rangeAround(def, Number(value)) };
+    session.run(
+      'Vary parameter',
+      variation
+        ? [{ op: 'variation.setItem', generatorId: variation.id, ...range }]
+        : [
+            {
+              op: 'variation.add',
+              trackId: device.trackId,
+              seed: randomSeed(),
+              items: [{ ...range, locked: false }],
+            },
+          ],
+    );
+  };
+  return (
+    <div className="param" data-param={param} data-automated={automated || undefined}>
+      <span title={automated ? `${def.description}. Automation sets it now` : def.description}>
+        {def.label}
+      </span>
+      <ParamKnob
+        def={def}
+        label={`${deviceDef(device.type).label} ${def.label}`}
+        value={Number(value)}
+        edit={set}
+        testId={`${device.id}-${param}`}
+      />
+      <Toggle
+        label={item ? `Stop varying ${def.label}` : `Vary ${def.label} in the candidates`}
+        value={!!item}
+        onChange={vary}
+      >
+        {Icons.vary}
+      </Toggle>
+    </div>
+  );
+}
+
+export function DevicePanel({ trackId }: { trackId: string }) {
+  const { session } = useApp();
+  const project = useProject();
+  const devices = project.devices.filter((d) => d.trackId === trackId);
+  const instrument = devices.find((d) => deviceDef(d.type).role === 'instrument');
+  const effects = devices.filter((d) => d !== instrument);
+  const variation = project.generators.find(
+    (g): g is VariationGenerator => g.type === 'variation' && g.trackId === trackId,
+  );
+  const addable = DEVICE_TYPES.filter((t) => deviceDef(t).role === 'effect' || !instrument);
+  const chain = instrument ? [instrument, ...effects] : effects;
+  return (
+    <div className="devices">
+      {chain.map((d) => {
+        const def = deviceDef(d.type);
+        const index = effects.indexOf(d);
+        const move = (to: number) =>
+          session.run('Move device', [{ op: 'device.move', deviceId: d.id, index: to }]);
+        return (
+          <section
+            key={d.id}
+            className="device"
+            data-off={!d.enabled || undefined}
+            aria-label={def.label}
+            data-testid={`device-${d.id}`}
+          >
+            <header>
+              <Toggle
+                label={d.enabled ? `Bypass ${def.label}` : `Enable ${def.label}`}
+                value={d.enabled}
+                onChange={(enabled) =>
+                  session.run('Device on / off', [{ op: 'device.update', deviceId: d.id, enabled }])
+                }
+              >
+                {Icons.power}
+              </Toggle>
+              <h3 title={def.description}>{def.label}</h3>
+              <span className="spacer" />
+              {index >= 0 && (
+                <>
+                  <IconButton
+                    label="Move earlier"
+                    variant="ghost"
+                    disabled={index === 0}
+                    onClick={() => move(index - 1)}
+                  >
+                    {Icons.left}
+                  </IconButton>
+                  <IconButton
+                    label="Move later"
+                    variant="ghost"
+                    disabled={index === effects.length - 1}
+                    onClick={() => move(index + 1)}
+                  >
+                    {Icons.right}
+                  </IconButton>
+                </>
+              )}
+              <IconButton
+                label={`Remove ${def.label}`}
+                variant="ghost"
+                onClick={() =>
+                  session.run('Remove device', [{ op: 'device.remove', deviceId: d.id }])
+                }
+              >
+                {Icons.close}
+              </IconButton>
+            </header>
+            <div className="device-groups">
+              {def.groups.map((g) => {
+                const [first = ''] = g.params;
+                const graph = graphOf(d, first);
+                const isChoice = (id: string) => paramDef(d.type, id)?.kind === 'enum';
+                const cell = (param: string) => (
+                  <Param key={param} device={d} param={param} variation={variation} />
+                );
+                return (
+                  <div key={g.label} className="device-group">
+                    <div className="device-group-head">
+                      {g.label && <h4>{g.label}</h4>}
+                      {g.params.filter(isChoice).map(cell)}
+                    </div>
+                    {graph && <DeviceGraph device={d} graph={graph} />}
+                    <div className="params">{g.params.filter((id) => !isChoice(id)).map(cell)}</div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
+      <Menu
+        label="Add device"
+        items={addable.map((t) => ({ id: t, label: deviceDef(t).label }))}
+        onSelect={(type) =>
+          session.run('Add device', [{ op: 'device.add', trackId, type: type as DeviceType }])
+        }
+      >
+        Add device
+      </Menu>
+    </div>
+  );
+}

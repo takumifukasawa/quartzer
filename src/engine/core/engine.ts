@@ -1,0 +1,266 @@
+import { dbToGain } from '../dsp/math.ts';
+import { BLOCK, type Channel, createChannel } from './channel.ts';
+import type { Plan, PlanEvent, PlanTrack } from './plan.ts';
+
+export type PlayOptions = {
+  /** seconds */
+  from: number;
+  loop?: { start: number; end: number } | undefined;
+  /** playback stops here when it does not loop, seconds */
+  end?: number | undefined;
+  /** only these tracks, whatever their mute and solo */
+  trackIds?: readonly string[] | undefined;
+  /** only the notes of this clip */
+  clipId?: string | undefined;
+};
+export type PlayRange = Pick<PlayOptions, 'loop' | 'end'>;
+export type EngineStatus = {
+  playing: boolean;
+  /** song position, seconds */
+  time: number;
+  voices: number;
+  /** notes started since the engine was created */
+  started: number;
+  /** highest levels since the last status: the tracks in order, and the master */
+  trackPeaks: Record<string, number>;
+  masterPeak: number;
+};
+
+export type Engine = {
+  setPlan: (plan: Plan) => void;
+  play: (options: PlayOptions) => void;
+  /** another loop or end while playing */
+  setRange: (range: PlayRange) => void;
+  stop: () => void;
+  /** one note through a track's devices, also while stopped */
+  preview: (trackId: string, pitch: number, velocity: number, seconds: number) => void;
+  /** writes `n` samples from `at` */
+  process: (l: Float32Array, r: Float32Array, at: number, n: number) => void;
+  status: () => EngineStatus;
+};
+
+type Scheduled = { frame: number; frames: number; event: PlanEvent; channel: Channel };
+type Transport = {
+  loop: { start: number; end: number } | null;
+  end: number;
+  trackIds: ReadonlySet<string> | null;
+  clipId: string | null;
+};
+
+const FADE_SECONDS = 0.01;
+
+/**
+ * The whole sound engine, one sample-accurate clock for playback and export. It knows nothing of
+ * the browser: the audio thread, the export worker and the command line all call `process`.
+ */
+export function createEngine(sampleRate: number): Engine {
+  let plan: Plan = { bpm: 120, masterGain: 0, tracks: [] };
+  let channels = new Map<string, Channel>();
+  let timeline: Scheduled[] = [];
+  let next = 0;
+  let frame = 0;
+  let transport: Transport | null = null;
+  let started = 0;
+  let masterPeak = 0;
+  let master = NaN;
+  let quietFrames = Infinity;
+  /** a stop or a jump: the sound fades out, then everything restarts clean */
+  let fade: { left: number; then: PlayOptions | null } | null = null;
+  const fadeFrames = Math.round(FADE_SECONDS * sampleRate);
+  const toFrame = (seconds: number) => Math.round(seconds * sampleRate);
+
+  const seekTimeline = () => {
+    let lo = 0;
+    let hi = timeline.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if ((timeline[mid] as Scheduled).frame < frame) lo = mid + 1;
+      else hi = mid;
+    }
+    next = lo;
+  };
+  const buildTimeline = () => {
+    timeline = [];
+    for (const t of plan.tracks) {
+      const channel = channels.get(t.id);
+      if (!channel || (transport?.trackIds && !transport.trackIds.has(t.id))) continue;
+      for (const event of t.events) {
+        if (transport?.clipId && transport.clipId !== event.clipId) continue;
+        timeline.push({
+          frame: toFrame(event.start),
+          frames: Math.max(1, toFrame(event.duration)),
+          event,
+          channel,
+        });
+      }
+    }
+    timeline.sort((a, b) => a.frame - b.frame);
+    seekTimeline();
+  };
+  const loopFrames = (loop: PlayOptions['loop']) => {
+    if (!loop) return null;
+    const start = toFrame(loop.start);
+    const length = toFrame(loop.end - loop.start);
+    return length > 0 ? { start, end: start + length } : null;
+  };
+
+  const begin = (o: PlayOptions) => {
+    transport = {
+      loop: loopFrames(o.loop),
+      end: o.end === undefined ? Infinity : toFrame(o.end),
+      trackIds: o.trackIds ? new Set(o.trackIds) : null,
+      clipId: o.clipId ?? null,
+    };
+    frame = toFrame(o.from);
+    buildTimeline();
+  };
+  const reset = () => {
+    channels = new Map(plan.tracks.map((t) => [t.id, createChannel(sampleRate, t)]));
+    master = NaN;
+  };
+  /** nothing sounds, not even an echo: a restart needs no fade */
+  const silent = () => !transport && quietFrames > sampleRate * 0.05;
+
+  const isAudible = (t: PlanTrack) =>
+    transport?.trackIds ? transport.trackIds.has(t.id) : t.audible;
+
+  /** at most BLOCK samples with no transport event inside */
+  const renderBlock = (l: Float32Array, r: Float32Array, at: number, n: number) => {
+    const time = frame / sampleRate;
+    for (const t of plan.tracks) channels.get(t.id)?.mixInto(l, r, at, n, time, isAudible(t));
+    const to = dbToGain(plan.masterGain);
+    const from = Number.isNaN(master) ? to : master;
+    master = from + (to - from) * 0.13;
+    let level = 0;
+    for (let i = 0; i < n; i++) {
+      let g = from + ((master - from) * i) / n;
+      if (fade) g *= Math.max(0, (fade.left - i) / fadeFrames);
+      const a = (l[at + i] as number) * g;
+      const b = (r[at + i] as number) * g;
+      l[at + i] = a;
+      r[at + i] = b;
+      level = Math.max(level, Math.abs(a), Math.abs(b));
+    }
+    masterPeak = Math.max(masterPeak, level);
+    quietFrames = level < 0.0001 ? quietFrames + n : 0;
+  };
+
+  const startDue = (limit: number) => {
+    while (next < timeline.length && (timeline[next] as Scheduled).frame <= frame) {
+      const { frames, event, channel } = timeline[next] as Scheduled;
+      channel.start(event, Math.min(frames, limit - frame));
+      started += 1;
+      next += 1;
+    }
+  };
+
+  return {
+    setPlan: (p) => {
+      // the position stays on the same beat when the tempo changes
+      if (transport && p.bpm !== plan.bpm) {
+        const ratio = plan.bpm / p.bpm;
+        frame = Math.round(frame * ratio);
+        if (transport.loop)
+          transport.loop = {
+            start: Math.round(transport.loop.start * ratio),
+            end: Math.round(transport.loop.end * ratio),
+          };
+        if (Number.isFinite(transport.end)) transport.end = Math.round(transport.end * ratio);
+      }
+      plan = p;
+      const kept = new Map<string, Channel>();
+      for (const t of p.tracks) {
+        const channel = channels.get(t.id);
+        if (channel) channel.update(t);
+        kept.set(t.id, channel ?? createChannel(sampleRate, t));
+      }
+      channels = kept;
+      if (transport) buildTimeline();
+    },
+    play: (options) => {
+      if (silent() && !fade) {
+        reset();
+        begin(options);
+      } else fade = { left: fade?.left ?? fadeFrames, then: options };
+    },
+    setRange: ({ loop, end }) => {
+      if (!transport) return;
+      transport.loop = loopFrames(loop);
+      transport.end = end === undefined ? Infinity : toFrame(end);
+    },
+    stop: () => {
+      fade = { left: fade?.left ?? fadeFrames, then: null };
+    },
+    preview: (trackId, pitch, velocity, seconds) => {
+      const key = `preview/${trackId}/${pitch}`;
+      const event = {
+        key,
+        clipId: '',
+        start: 0,
+        duration: seconds,
+        pitch,
+        velocity,
+        noiseSeed: pitch + 1,
+      };
+      channels.get(trackId)?.start(event, toFrame(seconds));
+    },
+    process: (l, r, at, n) => {
+      l.fill(0, at, at + n);
+      r.fill(0, at, at + n);
+      let done = 0;
+      while (done < n) {
+        let size = Math.min(BLOCK, n - done);
+        if (fade) size = Math.min(size, fade.left);
+        if (transport && !fade) {
+          const loop = transport.loop;
+          if (loop && frame === loop.end) {
+            frame = loop.start;
+            seekTimeline();
+          }
+          const looping = loop !== null && frame < loop.end;
+          const limit = looping ? loop.end : transport.end;
+          if (!looping && frame >= transport.end) transport = null;
+          else {
+            startDue(limit);
+            const upcoming = timeline[next]?.frame ?? Infinity;
+            size = Math.min(size, limit - frame, upcoming - frame);
+            // a loop end that was moved closer also ends the notes that are already sounding
+            if (looping && loop.end - frame <= BLOCK)
+              for (const c of channels.values()) c.gateAll(loop.end - frame);
+          }
+        }
+        renderBlock(l, r, at + done, size);
+        if (transport) frame += size;
+        done += size;
+        if (fade) {
+          fade.left -= size;
+          if (fade.left <= 0) {
+            const { then } = fade;
+            fade = null;
+            transport = null;
+            reset();
+            if (then) begin(then);
+          }
+        }
+      }
+    },
+    status: () => {
+      const trackPeaks: Record<string, number> = {};
+      let voices = 0;
+      for (const [id, c] of channels) {
+        trackPeaks[id] = c.takePeak();
+        voices += c.voices();
+      }
+      const peak = masterPeak;
+      masterPeak = 0;
+      return {
+        playing: transport !== null && !(fade && !fade.then),
+        time: frame / sampleRate,
+        voices,
+        started,
+        trackPeaks,
+        masterPeak: peak,
+      };
+    },
+  };
+}
