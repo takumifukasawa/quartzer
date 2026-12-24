@@ -53,13 +53,15 @@ function renderPass(
   engine.play({
     from: r.start,
     loop: loop ? { start: r.start, end: r.end } : undefined,
-    end: loop ? undefined : r.start + Math.round((r.end - r.start) * r.sampleRate) / r.sampleRate,
+    end: loop ? undefined : r.end,
     trackIds,
     clipId: r.clipId,
   });
   if (loop) {
     // play the loop until the echoes of earlier passes are all there
-    const passes = Math.ceil(tail / (frames / r.sampleRate));
+    const moving = plan.tracks.some((t) => t.effects.some((e) => Object.keys(e.curves).length));
+    // an automated movement needs a second round to find its way back to the start (`wholeLaps`)
+    const passes = Math.max(moving ? 2 : 0, Math.ceil(tail / (frames / r.sampleRate)));
     const a = new Float32Array(CHUNK);
     const b = new Float32Array(CHUNK);
     for (let left = passes * frames; left > 0; left -= CHUNK)
@@ -107,7 +109,8 @@ export function render(r: RenderRequest): Rendered[] {
   const total = seconds + (r.mode === 'loop' ? 0 : tail);
   if (total > MAX_RENDER_SECONDS)
     throw new RangeError(`The range is longer than ${MAX_RENDER_SECONDS / 60} minutes`);
-  const frames = Math.round(total * r.sampleRate);
+  const start = Math.round(r.start * r.sampleRate);
+  const frames = Math.round((r.start + total) * r.sampleRate) - start;
   if (frames < 1) throw new RangeError('The range is empty');
   const files: Rendered[] = r.stems
     ? tracks.map((id) => ({

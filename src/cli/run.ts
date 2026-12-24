@@ -12,7 +12,7 @@ import { resolveEvents } from '../procedural/resolve.ts';
 import { variationCandidates } from '../procedural/variation.ts';
 import type { Problem } from '../project/problems.ts';
 import type { Project } from '../project/schema.ts';
-import { parseProject, serializeProject } from '../project/validate.ts';
+import { parseProject, serializeProject, validateProject } from '../project/validate.ts';
 import { type Args, parseArgs, text, UsageError } from './args.ts';
 import { renderCommand } from './render-command.ts';
 
@@ -113,6 +113,8 @@ async function midiImport(path: string, a: Args) {
   const commands = importCommands(midi, true);
   if (!midi.parts.length)
     throw new Refused([{ code: 'invalid-shape', message: 'there are no notes in this file' }]);
+  const named = validateProject(made);
+  if (!named.ok) throw new Refused(named.problems);
   const result = applyBatch(made, { expectedRevision: made.revision, commands });
   if (!result.ok) throw new Refused(result.problems);
   await write(out, serializeProject(result.value.project), a.flags.has('force'));
@@ -129,7 +131,9 @@ async function dispatch(name: string | undefined, a: Args): Promise<unknown> {
       const id = `prj_${crypto.randomUUID()}`;
       const made = createProject(template, id, hashKeys(id));
       const title = text(a, 'name');
-      const project = title ? { ...made, name: title } : made;
+      const checked = validateProject(title === undefined ? made : { ...made, name: title });
+      if (!checked.ok) throw new Refused(checked.problems);
+      const project = checked.value;
       await write(path, serializeProject(project), a.flags.has('force'));
       return { ok: true, path, ...summary(project) };
     }

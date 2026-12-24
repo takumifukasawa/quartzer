@@ -13,7 +13,8 @@ export function humanizeNotes(
 ): Note[] {
   if (!g.enabled) return [...notes];
   return notes.map((n) => {
-    if (n.locked) return n;
+    // behind the end of a shortened clip a note is silent and has to stay so
+    if (n.locked || n.start >= clip.duration) return n;
     const next = createStream(projectSeed, g.stream ?? g.id, g.seed, 'humanize', n.id);
     const velocityOffset = Math.round((next() * 2 - 1) * g.velocity);
     const timingOffset = Math.round((next() * 2 - 1) * g.timing);

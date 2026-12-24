@@ -59,7 +59,10 @@ type Transport = {
   clipId: string | null;
   /** frames of the count-in that are still to come */
   lead: number;
-  looped: boolean;
+  /** how often the loop has come round */
+  laps: number;
+  /** playback began at the start of the loop */
+  whole: boolean;
 };
 
 const FADE_SECONDS = 0.01;
@@ -117,8 +120,9 @@ export function createEngine(sampleRate: number): Engine {
   const loopFrames = (loop: PlayOptions['loop']) => {
     if (!loop) return null;
     const start = toFrame(loop.start);
-    const length = toFrame(loop.end - loop.start);
-    return length > 0 ? { start, end: start + length } : null;
+    // rounded as the notes are: one at the very end stays outside
+    const end = toFrame(loop.end);
+    return end > start ? { start, end } : null;
   };
 
   const begin = (o: PlayOptions) => {
@@ -128,7 +132,8 @@ export function createEngine(sampleRate: number): Engine {
       trackIds: o.trackIds ? new Set(o.trackIds) : null,
       clipId: o.clipId ?? null,
       lead: Math.round((o.countIn ?? 0) * framesPerBeat(plan.bpm, sampleRate)),
-      looped: false,
+      laps: 0,
+      whole: !!o.loop && toFrame(o.from) === toFrame(o.loop.start),
     };
     frame = toFrame(o.from);
     buildTimeline();
@@ -149,6 +154,11 @@ export function createEngine(sampleRate: number): Engine {
     if (!loop || hz <= 0) return hz;
     const seconds = (loop.end - loop.start) / sampleRate;
     return Math.max(1, Math.round(hz * seconds)) / seconds;
+  };
+  fit.lap = () => {
+    if (!transport?.loop || transport.lead > 0) return null;
+    const { loop, laps, whole } = transport;
+    return { index: laps, frames: loop.end - loop.start, whole: whole || laps > 0 };
   };
   fit.phase = (hz) => {
     if (!transport) return null;
@@ -196,7 +206,7 @@ export function createEngine(sampleRate: number): Engine {
     return {
       playing: transport !== null && !fade,
       countingIn: transport !== null && transport.lead > 0,
-      looped: transport?.looped ?? false,
+      looped: transport !== null && transport.laps > 0,
       time: (frame - (transport?.lead ?? 0)) / sampleRate,
     };
   };
@@ -274,7 +284,7 @@ export function createEngine(sampleRate: number): Engine {
           const loop = transport.loop;
           if (loop && frame === loop.end) {
             frame = loop.start;
-            transport.looped = true;
+            transport.laps += 1;
             seekTimeline();
           }
           const looping = loop !== null && frame < loop.end;

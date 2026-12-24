@@ -1,11 +1,12 @@
 import { type Movement, movement } from '../../dsp/shape.ts';
-import { cycle, delayLine, type EffectDef, glides, valueOf } from './shared.ts';
+import { cycle, delayLine, type EffectDef, glides, valueOf, wholeLaps } from './shared.ts';
 
 const pitchshift: EffectDef = {
   // two taps run along a delay line, each faded out while it jumps back
   create: (sampleRate) => {
     const to = glides();
     const lines = [delayLine(0.35, sampleRate), delayLine(0.35, sampleRate)] as const;
+    const close = wholeLaps();
     let phase = 0;
     return {
       process: (l, r, at, count, read, fit) => {
@@ -18,7 +19,7 @@ const pitchshift: EffectDef = {
           'length',
           jumps > 0 ? Math.min(0.34, Math.abs(drift) / jumps) : read('grain'),
         );
-        const step = drift / (length * sampleRate);
+        const step = close((drift * count) / (length * sampleRate), count, fit) / count;
         const window = length * sampleRate;
         for (let i = at; i < at + count; i++) {
           const a = l[i] as number;

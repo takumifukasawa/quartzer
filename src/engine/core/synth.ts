@@ -85,7 +85,8 @@ export function createVoice(
       if (held) left = Math.min(left, frames);
     },
     cut: () => release(0.005),
-    held: () => held,
+    // a note whose time is up ends by its own release, also when the same one starts again now
+    held: () => held && left > 0,
     done: () => env.done(),
   };
 }

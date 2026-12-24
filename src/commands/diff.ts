@@ -88,17 +88,25 @@ export function diffProjects(before: Project, after: Project): Change[] {
       });
     }
   }
-  const order = (p: Project) => p.tracks.map((t) => t.id);
-  const kept = new Set(order(before).filter((id) => order(after).includes(id)));
-  const oldOrder = order(before).filter((id) => kept.has(id));
-  const newOrder = order(after).filter((id) => kept.has(id));
-  if (oldOrder.join() !== newOrder.join())
-    out.push({
-      kind: 'changed',
-      entity: 'tracks',
-      path: 'order',
-      before: oldOrder,
-      after: newOrder,
-    });
+  /** the order of what is there before and after */
+  const reordered = (entity: string, name: string | undefined, a: string[], b: string[]) => {
+    const [was, is] = [a.filter((id) => b.includes(id)), b.filter((id) => a.includes(id))];
+    if (was.join() !== is.join())
+      out.push({
+        kind: 'changed',
+        entity,
+        ...(name ? { name } : {}),
+        path: 'order',
+        before: was,
+        after: is,
+      });
+  };
+  const ids = (list: readonly { id: string }[]) => list.map((x) => x.id);
+  reordered('tracks', undefined, ids(before.tracks), ids(after.tracks));
+  // the chain of a track: its order is heard
+  for (const t of after.tracks) {
+    const chain = (p: Project) => ids(p.devices.filter((d) => d.trackId === t.id));
+    reordered('devices', t.name, chain(before), chain(after));
+  }
   return out;
 }
