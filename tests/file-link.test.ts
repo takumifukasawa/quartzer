@@ -151,3 +151,20 @@ test('a saved project counts as unedited whatever the order of its keys', async 
   await outside(louder(session.get().project, -5));
   expect(gain(session.get().project)).toBe(-5);
 });
+
+test('a change between opening or saving a file and following it is not lost', async () => {
+  const { session, link, files } = await setup();
+  const before = session.get().project;
+  let late: string | null = null;
+  files.watch = async () => {
+    // another program is faster than the first look at the file
+    if (late !== null) await files.write(PATH, late, (await files.read(PATH)) ?? '');
+    late = null;
+  };
+  late = louder(before, -5);
+  await link.attach({ path: PATH, text: serializeProject(before) });
+  expect(gain(session.get().project)).toBe(-5);
+  late = louder(session.get().project, -7);
+  await link.saveAs('a');
+  expect(gain(session.get().project)).toBe(-7);
+});

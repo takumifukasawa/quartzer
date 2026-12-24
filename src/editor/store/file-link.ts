@@ -107,6 +107,8 @@ export function createFileLink(session: Session, files: ProjectFiles): FileLink 
   const follow = async (file: DiskFile) => {
     await settle(file.path, file.text);
     await files.watch(file.path);
+    // the file may have changed before the watch began
+    await check();
   };
   const saveAs = async (name: string) => {
     const text = serializeProject(session.get().project);
@@ -145,7 +147,6 @@ export function createFileLink(session: Session, files: ProjectFiles): FileLink 
         const file = await files.recall(session.get().project.id);
         if (!file) return files.watch(null);
         await follow(file);
-        await check();
       }),
     save: (name) => inTurn(() => save(name)),
     saveAs: (name) => inTurn(() => saveAs(name)),

@@ -66,3 +66,22 @@ test('the file of a project is found again after a restart, whatever its id is',
   expect(await second.recall('unknown')).toBeNull();
   expect((await readdir(dir)).sort()).toEqual(['a.json', 'links']);
 });
+
+test('a change whose first read fails is read again', async () => {
+  const dir = await folder();
+  const path = join(dir, 'a.json');
+  await writeFile(path, 'one');
+  const store = createFileStore(join(dir, 'links'), 20);
+  store.grant(path);
+  const seen: (string | null)[] = [];
+  store.onChange((_, text) => seen.push(text));
+  await store.watch(path);
+  await writeFile(path, 'two');
+  await chmod(path, 0);
+  await new Promise((done) => setTimeout(done, 150));
+  expect(seen).toEqual([]);
+  // the mark holds no permissions: only a second try can notice that it is readable now
+  await chmod(path, 0o600);
+  await vi.waitFor(() => expect(seen).toEqual(['two']), 2000);
+  await store.watch(null);
+});

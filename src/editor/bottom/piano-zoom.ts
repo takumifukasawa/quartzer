@@ -45,6 +45,8 @@ export function usePianoZoom(
     const el = scroller.current;
     if (el && anchor.current) el.scrollTo({ left: anchor.current.time * scale - anchor.current.x });
     anchor.current = null;
+    // the browser reports a scroll one frame late: the bar would be drawn at the old place first
+    el?.dispatchEvent(new Event('scroll'));
   }, [scroller, scale]);
 
   /** `time` comes to lie `x` px right of the keys */

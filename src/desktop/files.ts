@@ -84,10 +84,13 @@ export function createFileStore(linksDir: string, every = 500): FileStore {
         const now = await mark(path);
         if (following !== own) return;
         if (now !== own.seen) {
-          own.seen = now;
           const text = await readOrNull(path).catch(() => undefined);
           if (following !== own) return;
-          if (text !== undefined) for (const l of listeners) l(path, text);
+          // a failed read is tried again at the next look
+          if (text !== undefined) {
+            own.seen = now;
+            for (const l of listeners) l(path, text);
+          }
         }
         timer = setTimeout(() => void look(), every);
       };

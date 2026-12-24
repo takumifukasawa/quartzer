@@ -89,7 +89,8 @@ test('notes: move, resize, velocity; rules keep what was edited by hand', async 
   expect(generated).toBeGreaterThan(8);
   const note = page.locator('.note').nth(3);
   const id = (await note.getAttribute('data-note'))!;
-  await note.scrollIntoViewIfNeeded();
+  // the pattern differs every time: keep the note clear of the ruler and the velocity lane
+  await note.evaluate((el) => el.scrollIntoView({ block: 'center' }));
   const box = (await note.boundingBox())!;
   await page.mouse.move(box.x + 6, box.y + 6);
   await page.mouse.down();
