@@ -1,7 +1,8 @@
 import { createEnvelope } from '../dsp/envelope.ts';
 import { dbToGain } from '../dsp/math.ts';
 import { KERNEL, KERNEL_HALF, KERNEL_STEPS } from '../dsp/kernel.ts';
-import type { PlanEvent, PlanParams, PlanSample } from './plan.ts';
+import { soundAt } from './layers.ts';
+import type { PlanEvent, PlanParams, PlanSample, PlanSounds } from './plan.ts';
 import type { Voice } from './synth.ts';
 
 const CUT_SECONDS = 0.005;
@@ -176,13 +177,16 @@ export function createSampleVoice(
 export function samplerTail(
   params: PlanParams,
   events: readonly PlanEvent[],
-  sample?: PlanSample,
+  sounds?: PlanSounds,
 ): number {
-  if (!sample) return 0;
+  if (!sounds?.main) return 0;
   if (params.mode !== 'one-shot') return num(params, 'release') + 0.01;
-  const { length } = partOf(params, sample);
   let longest = 0;
-  for (const e of events)
+  for (const e of events) {
+    const sample = soundAt(sounds, 'main', e.velocity);
+    if (!sample) continue;
+    const { length } = partOf(params, sample);
     longest = Math.max(longest, length / speed(params, sample, e.pitch, num(params, 'tune')));
+  }
   return Math.max(0, longest) + 0.01;
 }

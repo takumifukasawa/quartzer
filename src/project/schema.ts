@@ -101,6 +101,13 @@ export const zParamValues = z
   .record(z.string(), z.union([z.number(), z.string()]))
   .describe('Parameter id to value; see `devices` in the catalogue for ids, units and ranges');
 export const zDrumPiece = z.enum(DRUM_PIECES.map((p) => p.id));
+/** Another recorded sound for softer notes: it plays up to the velocity `upTo`. */
+export const zLayer = z.strictObject({
+  piece: zDrumPiece.optional().describe('The pad of a drum kit; none for a sampler'),
+  upTo: z.number().int().min(1).max(126),
+  sampleId: zId,
+});
+export type Layer = z.infer<typeof zLayer>;
 /** A device's place in the chain is its place in `devices` among the devices of its track. */
 export const zDevice = z.strictObject({
   id: zId,
@@ -113,6 +120,11 @@ export const zDevice = z.strictObject({
     .partialRecord(zDrumPiece, zId)
     .optional()
     .describe('Recorded sounds that take the place of single sounds of a drum kit'),
+  layers: z
+    .array(zLayer)
+    .max(128)
+    .optional()
+    .describe('Sounds for softer notes; louder ones play `sampleId` or the pad'),
 });
 export type Device = z.infer<typeof zDevice>;
 

@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { applyBatch, type Command } from '../src/commands/batch.ts';
 import { pieceOfFile } from '../src/commands/pad-names.ts';
-import { padCommands, readWav } from '../src/commands/wav-file.ts';
+import { layerFileCommands, padCommands, readWav } from '../src/commands/wav-file.ts';
 import { compile } from '../src/engine/compile.ts';
 import { createReceiver, createSender } from '../src/engine/live/sample-link.ts';
 import { render } from '../src/engine/render.ts';
@@ -112,6 +112,61 @@ it('refuses what makes no sense', () => {
   expect(refused({ ...set, deviceId: 'lead-synth', piece: 'kick' })).toBe(true);
   expect(refused({ ...set, deviceId: 'drums-kit', piece: 'snare', sampleId: 'no' })).toBe(true);
   expect(refused({ ...set, deviceId: 'drums-kit', piece: 'snare' })).toBe(false);
+});
+
+it('plays another file for softer notes, up to a velocity', () => {
+  const layer = (id: string, upTo: number | null, piece: DrumPiece = 'kick'): Command => ({
+    op: 'device.setLayer',
+    deviceId: 'drums-kit',
+    piece,
+    sampleId: id,
+    upTo,
+  });
+  const file = (hz: number, seconds: number, id: string, upTo: number) =>
+    layerFileCommands(
+      readWav(encodeWav(sine(hz, seconds), sine(hz, seconds), SR)),
+      id,
+      'drums-kit',
+      'kick',
+      upTo,
+      id,
+    );
+  const p = edit(
+    loop,
+    ...put('kick', sine(300, 0.1)),
+    ...file(300, 0.2, 'mid', 80),
+    ...file(300, 0.3, 'soft', 40),
+  );
+  const lasts = (q: Project, velocity: number) => {
+    const { left } = play(edit(q, { ...hit(36), velocity } as Command));
+    let end = left.length;
+    while (end > 0 && Math.abs(left[end - 1]!) < 1e-5) end--;
+    return Math.round((end / SR) * 10) / 10;
+  };
+  expect([1, 40, 41, 80, 81, 127].map((v) => lasts(p, v))).toEqual([0.3, 0.3, 0.2, 0.2, 0.1, 0.1]);
+  expect(lasts(edit(p, layer('mid', 100)), 90)).toBe(0.2);
+  expect(lasts(edit(p, layer('soft', null)), 20)).toBe(0.2);
+  expect(edit(p, layer('soft', null)).samples.map((s) => s.id)).toEqual(['s-kick', 'mid']);
+  expect(parseProject(serializeProject(p))).toEqual({ ok: true, value: p });
+
+  const refused = (c: Command) =>
+    !applyBatch(p, { expectedRevision: p.revision, commands: [c] }).ok;
+  expect(refused(layer('soft', 80))).toBe(true);
+  expect(refused(layer('soft', 127))).toBe(true);
+  expect(refused(layer('s-kick', null))).toBe(true);
+  expect(refused(layer('soft', 20, 'snare'))).toBe(true);
+  // without the sound they belong to, the layers go too
+  const none = edit(p, {
+    op: 'device.setSample',
+    deviceId: 'drums-kit',
+    piece: 'kick',
+    sampleId: null,
+  });
+  expect(none.samples).toEqual([]);
+  expect(none.devices.find((d) => d.id === 'drums-kit')).not.toHaveProperty('layers');
+  const alone = structuredClone(p);
+  delete alone.devices.find((d) => d.id === 'drums-kit')!.pads;
+  expect(parseProject(JSON.stringify(alone)).ok).toBe(false);
 });
 
 it('finds the pad by the name of a file', () => {

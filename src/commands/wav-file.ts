@@ -138,6 +138,19 @@ export const padCommands = (
   { op: 'device.setSample', deviceId, piece, sampleId: id },
 ];
 
+/** Another sound for notes up to a velocity, on a sampler or on a pad. */
+export const layerFileCommands = (
+  wav: WavFile,
+  name: string,
+  deviceId: string,
+  piece: DrumPiece | undefined,
+  upTo: number,
+  id: string,
+): Command[] => [
+  addSample(wav, name, id),
+  { op: 'device.setLayer', deviceId, ...(piece ? { piece } : {}), sampleId: id, upTo },
+];
+
 export const drumsOf = (p: Project, trackId: string) =>
   p.devices.find((d) => d.trackId === trackId && d.type === 'drums');
 export const samplerOf = (p: Project, trackId: string) =>

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { sampleDataProblem, sampleProblem, samplesOf } from '../project/samples.ts';
+import { sameSlot, sampleDataProblem, sampleProblem, samplesOf } from '../project/samples.ts';
 import { zDrumPiece, zId, zSample } from '../project/schema.ts';
 import { command, CommandError, find, type ProjectDraft, removeWhere } from './define.ts';
 
@@ -23,7 +23,7 @@ export const sampleCommands = {
   }),
   'device.setSample': command({
     description:
-      'Choose the sound of a sampler, or none (null). For drums, `piece` says which sound of the kit it replaces, and null brings the one of the kit back. The settings stay. A sound that no instrument uses any more is removed from the project.',
+      'Choose the sound of a sampler, or none (null). For drums, `piece` says which sound of the kit it replaces, and null brings the one of the kit back. Null also takes away the layers of device.setLayer there. The settings stay. A sound that no instrument uses any more is removed from the project.',
     args: z.strictObject({ deviceId: zId, sampleId: zId.nullable(), piece: zDrumPiece.optional() }),
     apply: (d, { deviceId, sampleId, piece }) => {
       const device = find(d, 'devices', deviceId);
@@ -42,6 +42,12 @@ export const sampleCommands = {
         );
       else if (id === null) delete device.sampleId;
       else device.sampleId = id;
+      if (id === null && device.layers) {
+        // a layer cannot be there alone
+        const rest = device.layers.filter((l) => !sameSlot(l, piece));
+        if (rest.length) device.layers = rest;
+        else delete device.layers;
+      }
       dropUnusedSamples(d);
     },
   }),

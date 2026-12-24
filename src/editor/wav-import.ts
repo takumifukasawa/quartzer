@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import type { Command } from '../commands/batch.ts';
 import {
   importWavCommands,
+  layerFileCommands,
   loadCommands,
   padCommands,
   readWav,
@@ -35,6 +36,15 @@ function add({ session, view }: App, file: Chosen, label: string, to: (wav: WavF
 
 const choose = (app: App) => app.platform.openBytes('.wav,.wave,audio/wav,audio/x-wav');
 
+function hear(app: App, deviceId: string, piece: DrumPiece | undefined, velocity: number) {
+  const device = app.session.current().devices.find((d) => d.id === deviceId);
+  const pitch = piece
+    ? DRUM_PIECES.find((p) => p.id === piece)?.pitches[0]
+    : Number(device?.params.root);
+  if (device && pitch !== undefined && !app.player.get().playing)
+    void app.player.preview(device.trackId, pitch, velocity, 0.6);
+}
+
 /** Another sound for a sampler, or for a pad of drums; it is played once. */
 function load(app: App, deviceId: string, file: Chosen, piece?: DrumPiece) {
   const id = `smp_${crypto.randomUUID()}`;
@@ -42,16 +52,27 @@ function load(app: App, deviceId: string, file: Chosen, piece?: DrumPiece) {
   const ok = add(app, file, 'Load WAV file', (wav) =>
     piece ? padCommands(wav, name, deviceId, piece, id) : loadCommands(wav, name, deviceId, id),
   );
-  const device = app.session.current().devices.find((d) => d.id === deviceId);
-  const pitch = piece
-    ? DRUM_PIECES.find((p) => p.id === piece)?.pitches[0]
-    : Number(device?.params.root);
-  if (ok && device && pitch !== undefined && !app.player.get().playing)
-    void app.player.preview(device.trackId, pitch, 110, 0.6);
+  if (ok) hear(app, deviceId, piece, 110);
 }
 export async function loadWav(app: App, deviceId: string, piece?: DrumPiece): Promise<void> {
   const file = await choose(app);
   if (file) load(app, deviceId, file, piece);
+}
+
+/** A sound for softer notes; it is played once. */
+export async function loadLayer(
+  app: App,
+  deviceId: string,
+  piece: DrumPiece | undefined,
+  upTo: number,
+): Promise<void> {
+  const file = await choose(app);
+  if (!file) return;
+  const id = `smp_${crypto.randomUUID()}`;
+  const ok = add(app, file, 'Add layer', (wav) =>
+    layerFileCommands(wav, soundName(file.name), deviceId, piece, upTo, id),
+  );
+  if (ok) hear(app, deviceId, piece, upTo);
 }
 
 /** A track of its own for the file, with a clip as long as the sound. */

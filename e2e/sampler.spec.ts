@@ -137,3 +137,51 @@ test('a kit with WAV files is there in the next project, also after a reload', a
   expect(data((await project(page)).samples)).toEqual(data(samples));
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kit.png` });
 });
+
+test('velocity layers: add a softer file, move its limit, remove it', async ({ page }) => {
+  await start(page, 'Loop');
+  await page.getByTestId('clip-drums-1').click();
+  await page.getByRole('radio', { name: 'Devices' }).click();
+  const list = page.getByRole('group', { name: 'Velocity layers' });
+  await expect(list).toHaveCount(0);
+  await drop(page, '[data-piece=kick]', { 'Hard.wav': wav(80) });
+  const addSofter = () => list.getByRole('button', { name: 'Add softer…' }).click();
+  await choose(page, addSofter, 'Medium.wav', wav(90));
+  await expect(list.getByRole('button', { name: 'Medium', exact: true })).toBeVisible();
+  await choose(page, addSofter, 'Soft.wav', wav(100));
+  await expect(list.getByRole('button', { name: 'Soft', exact: true })).toBeVisible();
+  const limits = async () =>
+    (await project(page)).devices
+      .find((d) => d.type === 'drums')!
+      .layers?.map((l) => l.upTo)
+      .sort((a, b) => a - b);
+  expect(await limits()).toEqual([32, 64]);
+  const field = list.getByRole('spinbutton', { name: 'Highest velocity of Medium' });
+  const type = async (value: string) => {
+    await field.focus();
+    await page.keyboard.press('Enter');
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.type(value);
+    await page.keyboard.press('Enter');
+  };
+  // not into the softer one, and 127 stays with the first file
+  await type('10');
+  expect(await limits()).toEqual([32, 33]);
+  await type('127');
+  expect(await limits()).toEqual([32, 126]);
+  await type('80');
+  const box = (await field.boundingBox())!;
+  await page.mouse.move(box.x + 20, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + 50, box.y + 8, { steps: 6 });
+  await page.mouse.up();
+  const dragged = (await limits())![1]!;
+  expect(dragged).toBeGreaterThan(80);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await limits()).toEqual([32, 80]);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/layers.png` });
+  await list.getByRole('button', { name: 'Remove Soft' }).click();
+  expect(await limits()).toEqual([80]);
+  await page.keyboard.press('ControlOrMeta+z');
+  expect(await limits()).toEqual([32, 80]);
+});

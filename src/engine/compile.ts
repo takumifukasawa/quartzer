@@ -1,7 +1,7 @@
 import { hashKeys } from '../procedural/random.ts';
 import { resolveEvents } from '../procedural/resolve.ts';
 import { deviceDef } from '../project/params.ts';
-import { decodeSamples } from '../project/samples.ts';
+import { decodeSamples, slotsOf } from '../project/samples.ts';
 import type { AutomationLane, Device, Project } from '../project/schema.ts';
 import { syncedParams } from '../project/tempo-sync.ts';
 import { ticksToSeconds } from '../project/time.ts';
@@ -27,8 +27,7 @@ export function compile(project: Project): Plan {
   const curvesOf = (match: (l: AutomationLane) => boolean) =>
     Object.fromEntries(lanes.filter(match).map((l) => [l.target.param, curve(l)]));
   const soundsOf = (d: Device): { sounds?: PlanSounds } => {
-    const ids = Object.entries({ ...(d.sampleId ? { main: d.sampleId } : {}), ...d.pads });
-    const sounds = ids.flatMap(([slot, sampleId]): [string, PlanSample][] => {
+    const sounds = slotsOf(d).flatMap(([slot, sampleId]): [string, PlanSample][] => {
       const s = project.samples.find((x) => x.id === sampleId);
       if (!s) return [];
       const { id, rate, channels, frames } = s;

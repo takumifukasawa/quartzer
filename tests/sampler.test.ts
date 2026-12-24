@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { applyBatch, type Command } from '../src/commands/batch.ts';
 import { diffProjects } from '../src/commands/diff.ts';
-import { importWavCommands, loadCommands, readWav, WavError } from '../src/commands/wav-file.ts';
+import {
+  importWavCommands,
+  layerFileCommands,
+  loadCommands,
+  readWav,
+  WavError,
+} from '../src/commands/wav-file.ts';
 import { compile } from '../src/engine/compile.ts';
 import { createEngine } from '../src/engine/core/engine.ts';
 import { createReceiver, createSender } from '../src/engine/live/sample-link.ts';
@@ -163,6 +169,22 @@ describe('sampler', () => {
     const long = edit(p, { op: 'clip.update', clipId: p.clips[0]!.id, duration: 1 });
     const { left } = play(long, 0, 1);
     expect(difference(left, sine(100, 1), 0, SR - 1)).toBeLessThan(0.001);
+  });
+
+  it('plays another file for softer notes, and writes each to its end', () => {
+    const p = imported(sine(300, 0.1));
+    const deviceId = p.devices[0]!.id;
+    const long = sine(300, 0.4);
+    const wav = readWav(encodeWav(long, long, SR));
+    const q = edit(p, ...layerFileCommands(wav, 'Soft', deviceId, undefined, 60, 'soft'));
+    const { id: noteId } = q.clips[0]!.notes[0]!;
+    const at = (velocity: number) =>
+      play(
+        edit(q, { op: 'note.update', clipId: q.clips[0]!.id, noteId, velocity } as Command),
+        0,
+        0.1,
+      ).left.length;
+    expect(at(60) - at(61)).toBeGreaterThan(0.25 * SR);
   });
 
   it('fades one round of a loop into the next', () => {

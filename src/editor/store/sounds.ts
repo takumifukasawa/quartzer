@@ -2,6 +2,7 @@ import type { Command } from '../../commands/batch.ts';
 import type { Platform, SoundData, SoundFile, StoredSound } from '../../platform/types.ts';
 import { hashKeys } from '../../procedural/random.ts';
 import { defaultParams, paramDef, paramProblem, type ParamValue } from '../../project/params.ts';
+import { slotName, slotsOf, upToOf } from '../../project/samples.ts';
 import { type Device, type Project, type Sample, zDrumPiece } from '../../project/schema.ts';
 import { createStore, type Store } from './view.ts';
 
@@ -43,12 +44,8 @@ const hashOf = (s: Sample): string => {
 
 /** The recorded sounds of an instrument by slot. */
 function recorded(project: Project, device: Device): Record<string, Sample> {
-  const slots = Object.entries({
-    ...device.pads,
-    ...(device.sampleId && { main: device.sampleId }),
-  });
   return Object.fromEntries(
-    slots.flatMap(([slot, id]) => {
+    slotsOf(device).flatMap(([slot, id]) => {
       const sample = project.samples.find((s) => s.id === id);
       return sample ? [[slot, sample]] : [];
     }),
@@ -83,27 +80,38 @@ export function soundCommands(
   project: Project,
   device: Device,
 ): Command[] {
-  const now = recorded(project, device);
-  const to = (slot: string) => {
-    const piece = zDrumPiece.safeParse(slot);
-    return { deviceId: device.id, ...(piece.success ? { piece: piece.data } : {}) };
-  };
   const commands: Command[] = [
     { op: 'device.update', deviceId: device.id, params: soundParams(sound) },
   ];
-  for (const [slot, { hash, ...file }] of Object.entries(sound.files ?? {})) {
+  const { files } = sound;
+  if (!files) return commands;
+  const now = recorded(project, device);
+  const to = (slot: string) => {
+    const piece = zDrumPiece.safeParse(slotName(slot));
+    return { deviceId: device.id, ...(piece.success ? { piece: piece.data } : {}) };
+  };
+  const stays = (slot: string) => {
     const has = now[slot];
-    if (has && hashOf(has) === hash) continue;
-    const id = `smp_${crypto.randomUUID()}`;
+    return has !== undefined && hashOf(has) === files[slot]?.hash;
+  };
+  // layers go first: a new one may end at the same velocity, and none can be left alone
+  for (const [slot, { id }] of Object.entries(now))
+    if (upToOf(slot) !== null && !stays(slot))
+      commands.push({ op: 'device.setLayer', ...to(slot), sampleId: id, upTo: null });
+  for (const slot of Object.keys(now))
+    if (upToOf(slot) === null && !files[slot])
+      commands.push({ op: 'device.setSample', ...to(slot), sampleId: null });
+  for (const [slot, { hash: _, ...file }] of Object.entries(files)) {
+    if (stays(slot)) continue;
+    const sampleId = `smp_${crypto.randomUUID()}`;
+    const upTo = upToOf(slot);
     commands.push(
-      { op: 'sample.add', ...file, id, data: data[slot] ?? '' },
-      { op: 'device.setSample', ...to(slot), sampleId: id },
+      { op: 'sample.add', ...file, id: sampleId, data: data[slot] ?? '' },
+      upTo === null
+        ? { op: 'device.setSample', ...to(slot), sampleId }
+        : { op: 'device.setLayer', ...to(slot), sampleId, upTo },
     );
   }
-  if (sound.files)
-    for (const slot of Object.keys(now))
-      if (!sound.files[slot])
-        commands.push({ op: 'device.setSample', ...to(slot), sampleId: null });
   return commands;
 }
 

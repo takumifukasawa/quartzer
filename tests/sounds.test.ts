@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { createSounds, soundCommands, soundOf, soundParams } from '../src/editor/store/sounds.ts';
 import type { SoundData, StoredSound } from '../src/platform/types.ts';
-import { padCommands, readWav } from '../src/commands/wav-file.ts';
+import { layerFileCommands, padCommands, readWav } from '../src/commands/wav-file.ts';
 import { encodeWav } from '../src/engine/wav.ts';
 import { defaultParams } from '../src/project/params.ts';
 import type { Device } from '../src/project/schema.ts';
@@ -88,6 +88,26 @@ it('takes a kit with its WAV files to another project', async () => {
   expect(kit(now).pads!.snare).toBe('snare-0.2');
   expect(now.samples.map((s) => s.name).sort()).toEqual(['kick', 'snare']);
   expect(now.samples.find((s) => s.name === 'kick')!.data).toBe(first.samples[0]!.data);
+
+  // layers come along, also where another one ends at the same velocity
+  const layer = (level: number, id: string) =>
+    layerFileCommands(wav(level), id, 'drums-kit', 'kick', 60, id);
+  const layered = edit(first, ...layer(0.1, 'soft'));
+  await sounds.save('Layered', layered, kit(layered));
+  const two = sounds.store.get().sounds.find((s) => s.name === 'Layered')!;
+  expect(soundOf([mine!, two], layered, kit(layered))).toBe(two);
+  const others = edit(first, ...layer(0.7, 'other'));
+  const files = await sounds.data(two.id);
+  for (const from of [other, others]) {
+    const after = edit(from, ...soundCommands(two, files, from, kit(from)));
+    expect(soundOf([two], after, kit(after))).toBe(two);
+    const back = edit(
+      after,
+      ...soundCommands(mine!, await sounds.data(mine!.id), after, kit(after)),
+    );
+    expect(kit(back)).not.toHaveProperty('layers');
+    expect(back.samples).toHaveLength(2);
+  }
 
   // one from before WAV files were kept leaves them alone
   const { files: _, ...old } = mine!;

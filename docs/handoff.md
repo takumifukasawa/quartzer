@@ -4,7 +4,7 @@
 
 ## いま何をしているか
 
-録音、MIDI ファイル、テンポ同期、全体のレビューの修正、自分の音色、サンプラー、ドラムのパッドごとの WAV を、2026-12-25 に `main` へマージした（`feat/sample-kit` までのブランチを積み重ねたもの）。その後の作業は `feat/kit-sounds` → `feat/loop-fade` → `feat/microphone` に積み重ねてあり、`main` には未マージ。push はしていない。`origin` にはまだブランチが 1 つも無い。
+録音、MIDI ファイル、テンポ同期、全体のレビューの修正、自分の音色、サンプラー、ドラムのパッドごとの WAV を、2026-12-25 に `main` へマージした（`feat/sample-kit` までのブランチを積み重ねたもの）。その後の作業は `feat/kit-sounds` → `feat/loop-fade` → `feat/microphone` → `feat/velocity-layers` に積み重ねてあり、`main` には未マージ。push はしていない。`origin` にはまだブランチが 1 つも無い。
 
 ## 状態
 
@@ -20,6 +20,7 @@
 | ドラムのパッドごとの WAV            | 検証済み（音は未試聴）                                               | `npx vitest run sample-kit`                                                      |
 | WAV 入りの音色の保存、ループの Fade | 検証済み（音は未試聴）。未マージ                                     | `npx vitest run sounds sampler`                                                  |
 | マイクの録音                        | 疑似マイクで検証済み。実機のマイクとデスクトップ版は未確認。未マージ | `npx playwright test microphone --project=build`                                 |
+| ベロシティレイヤー                  | 検証済み（音は未試聴）。未マージ                                     | `npx vitest run sample-kit sampler`                                              |
 
 ## NEXT
 
@@ -28,6 +29,6 @@
 
 ## 未確定事項（人間の判断待ち）
 
-- `feat/microphone` までのマージ。
+- `feat/velocity-layers` までのマージ。
 - `main` の push。
 - デスクトップ版を配布するか（署名、インストーラー、自動更新）。
