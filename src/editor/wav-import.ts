@@ -55,7 +55,7 @@ export async function loadWav(app: App, deviceId: string, piece?: DrumPiece): Pr
 }
 
 /** A track of its own for the file, with a clip as long as the sound. */
-function addTrack(app: App, file: Chosen, at: number) {
+export function addWavTrack(app: App, file: Chosen, at: number) {
   const { session, view } = app;
   const before = new Set(session.current().tracks.map((t) => t.id));
   const ok = add(app, file, 'Import WAV file', (wav) =>
@@ -69,7 +69,7 @@ function addTrack(app: App, file: Chosen, at: number) {
 }
 export async function importWav(app: App): Promise<void> {
   const file = await choose(app);
-  if (file) addTrack(app, file, app.view.get().cursor);
+  if (file) addWavTrack(app, file, app.view.get().cursor);
 }
 
 /** One file goes on the pad it was dropped on; several find their pads by their names. */
@@ -133,7 +133,7 @@ export function useWavDrop(): void {
       const [first] = read;
       if (kit) loadPads(app, kit, read, pad);
       else if (device && first) load(app, device, first);
-      else for (const file of read) addTrack(app, file, at);
+      else for (const file of read) addWavTrack(app, file, at);
     };
     const onDrop = (e: DragEvent) => void drop(e);
     window.addEventListener('dragover', over);

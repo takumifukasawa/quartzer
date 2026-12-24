@@ -125,6 +125,7 @@ export function TopBar() {
             { id: 'edits', label: 'Apply edit file…' },
             { id: 'midi', label: 'Import MIDI file…' },
             { id: 'wav', label: 'Import WAV file…' },
+            { id: 'microphone', label: 'Record from microphone…' },
             { id: 'save-midi', label: 'Export as MIDI file', disabled: !project.clips.length },
           ]}
           onSelect={(id) => {
@@ -132,7 +133,7 @@ export function TopBar() {
             else if (id === 'save-as') void app.saveAs();
             else if (id === 'wav') void importWav(app);
             else if (id === 'save-midi') void saveMidi(app);
-            else view.set({ dialog: id as 'start' | 'open' | 'edits' | 'midi' });
+            else view.set({ dialog: id as 'start' | 'open' | 'edits' | 'midi' | 'microphone' });
           }}
         >
           Quartzer
