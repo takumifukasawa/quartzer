@@ -73,6 +73,7 @@
 6. `render <file>` で長さ、ピーク、無音、クリップを確かめる。聴いていない音を「良い」と報告しない。
 
 単位: 小節のクリップは tick（1 拍 960、1 小節 3840）、秒のクリップは秒。画面の ms と % は、JSON では秒と 0〜1。音量は dB、音高は MIDI 番号（C4 = 60）。
+WAV を入れるときは `wav-import <file> <wav> --out <file>`。`samples` の `data` を自分で書かない（`inspect` は省いて出す）。
 規則が作ったノートは保存されない。固定するには同じ ID で `note.add` し `locked: true` にするか、`clip.bake` を使う。
 
 ## コードを変える

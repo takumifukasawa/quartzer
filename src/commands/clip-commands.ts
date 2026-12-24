@@ -1,3 +1,4 @@
+import { original } from 'immer';
 import { z } from 'zod';
 import { isBeatNote } from '../procedural/beat.ts';
 import { patternStepOf } from '../procedural/pattern.ts';
@@ -13,10 +14,16 @@ import {
   zVelocity,
 } from '../project/schema.ts';
 import { secondsToTicks } from '../project/time.ts';
-import { assign, command, CommandError, find, removeWhere } from './define.ts';
+import { assign, command, CommandError, find, type ProjectDraft, removeWhere } from './define.ts';
 
 const newNote = zNote.extend({ id: zId.optional() });
 const noteFields = zNote.omit({ id: true }).partial();
+
+type Notes = ProjectDraft['clips'][number]['notes'];
+/** Searches the array behind the draft: a draft makes an object of every note it is asked for. */
+function findNote(notes: Notes, id: string): Notes[number] | undefined {
+  return notes[(original(notes) ?? notes).findIndex((n) => n.id === id)];
+}
 
 export const clipCommands = {
   'clip.add': command({
@@ -133,7 +140,7 @@ export const clipCommands = {
     description: 'Change a stored note.',
     args: noteFields.extend({ clipId: zId, noteId: zId }),
     apply: (d, { clipId, noteId, ...given }) => {
-      const note = find(d, 'clips', clipId).notes.find((n) => n.id === noteId);
+      const note = findNote(find(d, 'clips', clipId).notes, noteId);
       if (!note)
         throw new CommandError(
           'unknown-id',
@@ -169,17 +176,18 @@ export const clipCommands = {
     apply: (d, a) => {
       const clip = find(d, 'clips', a.clipId);
       const { pattern, beat } = clipGenerators(d, clip.id);
-      for (const id of new Set(a.noteIds)) {
-        const stored = clip.notes.findIndex((n) => n.id === id);
+      const ids = new Set(a.noteIds);
+      const stored = new Set(clip.notes.map((n) => n.id));
+      for (const id of ids) {
         const step = patternStepOf(id);
         const fromBeat = !!beat && isBeatNote(id);
-        if (stored < 0 && !fromBeat && (step === null || !pattern))
+        if (!stored.has(id) && !fromBeat && (step === null || !pattern))
           throw new CommandError('unknown-id', `note "${id}" is not in clip "${clip.id}"`, id);
-        if (stored >= 0) clip.notes.splice(stored, 1);
         if (step !== null && pattern && !pattern.excluded.includes(step))
           pattern.excluded.push(step);
         if (fromBeat && !beat.silenced.includes(id)) beat.silenced.push(id);
       }
+      clip.notes = clip.notes.filter((n) => !ids.has(n.id));
     },
   }),
 };

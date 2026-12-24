@@ -11,11 +11,13 @@ export function createEnvelope(
   attack: number,
   decay: number,
   sustain: number,
+  /** starts at full level instead of rising to it */
+  full = false,
 ): Envelope {
   const step = 1 / Math.max(1, Math.max(0.001, attack) * sampleRate);
   const toSustain = 0.001 ** (1 / Math.max(1, Math.max(0.001, decay) * sampleRate));
-  let stage: 'attack' | 'decay' | 'release' | 'done' = 'attack';
-  let level = 0;
+  let stage: 'attack' | 'decay' | 'release' | 'done' = full ? 'decay' : 'attack';
+  let level = full ? 1 : 0;
   let from = 0;
   let left = 0;
   let length = 1;

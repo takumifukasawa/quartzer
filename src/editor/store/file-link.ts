@@ -68,13 +68,15 @@ export function createFileLink(session: Session, files: ProjectFiles): FileLink 
   session.subscribe(compare);
 
   /** the project and the file are the same, or the person chose to go on from `text` */
-  const settle = async (path: string, text: string) => {
+  const settle = async (path: string, text: string, id = session.get().project.id) => {
+    // another project was opened while this one was being written
+    if (id !== session.get().project.id) return files.remember(id, { path, text });
     base = text;
     clean = canonical(text);
     compared = null;
     set({ path, trouble: null, conflict: null, error: null });
     compare();
-    await files.remember(session.get().project.id, { path, text });
+    await files.remember(id, { path, text });
   };
 
   const meet = async (path: string, text: string | null) => {
@@ -111,16 +113,21 @@ export function createFileLink(session: Session, files: ProjectFiles): FileLink 
     await check();
   };
   const saveAs = async (name: string) => {
-    const text = serializeProject(session.get().project);
+    const { project } = session.get();
+    const text = serializeProject(project);
     const path = await files.saveAs(name, text);
-    if (path !== null) await follow({ path, text });
+    if (path === null) return;
+    if (session.get().project.id === project.id) await follow({ path, text });
+    else await settle(path, text, project.id);
   };
   const save = async (name: string) => {
     const { path } = state;
     if (path === null) return saveAs(name);
-    const text = serializeProject(session.get().project);
+    const { project } = session.get();
+    const text = serializeProject(project);
     const result = await files.write(path, text, base);
-    if (result.ok) return settle(path, text);
+    if (result.ok) return settle(path, text, project.id);
+    if (session.get().project.id !== project.id) return;
     const parsed = parseProject(result.text);
     if (parsed.ok) await meet(path, result.text);
     else set({ conflict: { text: result.text, project: null, problems: parsed.problems } });

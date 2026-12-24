@@ -9,13 +9,16 @@ import {
   type NumberParam,
   paramDef,
 } from '../../project/params.ts';
+import { syncedParams, syncTarget } from '../../project/tempo-sync.ts';
 import type { Device, VariationGenerator } from '../../project/schema.ts';
 import { randomSeed, useApp, useProject } from '../app.ts';
 import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index.tsx';
 import { graphOf } from './device-curves.ts';
 import { DrumPads } from './DrumPads.tsx';
 import { DeviceGraph } from './DeviceGraph.tsx';
-import { SynthPresetMenu } from './SynthPresetMenu.tsx';
+import { PadSampleButton, PadWave } from './PadSample.tsx';
+import { SampleButton, SampleView } from './SampleView.tsx';
+import { SoundMenu } from './SoundMenu.tsx';
 
 /** A useful first range around the value: a quarter of the parameter's range to each side. */
 function rangeAround(def: NumberParam, value: number): { min: number; max: number } {
@@ -55,6 +58,18 @@ function Param({
         onChange={(o) => session.run(def.label, set(o))}
       />
     );
+  if (syncTarget(device.type, device.params) === param) {
+    const { factor, unit, precision } = def.display ?? { ...def, factor: 1 };
+    const now = Number(syncedParams(device.type, device.params, project.tempo.bpm)[param]);
+    return (
+      <div className="param" data-param={param} data-synced>
+        <span>{def.short ?? def.label}</span>
+        <output title={`Set by Sync at ${project.tempo.bpm} BPM`}>
+          {(now * factor).toFixed(precision)} {unit}
+        </output>
+      </div>
+    );
+  }
   const item = variation?.items.find((i) => i.deviceId === device.id && i.param === param);
   const automated = project.automation.some(
     (l) =>
@@ -141,6 +156,7 @@ export function DevicePanel({ trackId }: { trackId: string }) {
           d.type === 'drums'
             ? def.groups.filter((_, i) => DRUM_PIECES[i]?.id === piece)
             : def.groups;
+        const recorded = d.type === 'drums' && d.pads?.[piece] !== undefined;
         const move = (to: number) =>
           session.run('Move device', [{ op: 'device.move', deviceId: d.id, index: to }]);
         return (
@@ -150,6 +166,8 @@ export function DevicePanel({ trackId }: { trackId: string }) {
             data-off={!d.enabled || undefined}
             aria-label={def.label}
             data-testid={`device-${d.id}`}
+            data-kit={d.type === 'drums' ? d.id : undefined}
+            data-sampler={d.type === 'sampler' ? d.id : undefined}
           >
             <header>
               <Toggle
@@ -162,7 +180,11 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                 {Icons.power}
               </Toggle>
               <h3 title={def.description}>{def.label}</h3>
-              {d.type === 'synth' && <SynthPresetMenu device={d} />}
+              {d.type === 'sampler' ? (
+                <SampleButton device={d} />
+              ) : (
+                def.role === 'instrument' && <SoundMenu device={d} />
+              )}
               <span className="spacer" />
               {index >= 0 && (
                 <>
@@ -210,13 +232,21 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                   <div
                     key={g.label}
                     className="device-group"
+                    data-piece={d.type === 'drums' ? piece : undefined}
                     style={{ '--columns': columns } as React.CSSProperties}
                   >
                     <div className="device-group-head">
                       {g.label && <h4>{g.label}</h4>}
                       {g.params.filter(isChoice).map(cell)}
+                      {d.type === 'drums' && <PadSampleButton device={d} piece={piece} />}
                     </div>
-                    {graph && <DeviceGraph device={d} graph={graph} />}
+                    {recorded ? (
+                      <PadWave device={d} piece={piece} />
+                    ) : graph === 'sample' ? (
+                      <SampleView device={d} />
+                    ) : (
+                      graph && <DeviceGraph device={d} graph={graph} />
+                    )}
                     <div className="params">{knobs.map(cell)}</div>
                   </div>
                 );

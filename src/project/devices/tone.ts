@@ -10,6 +10,7 @@ import {
   resonance,
   seconds,
   tone,
+  syncRate,
 } from '../param-def.ts';
 
 const octaves = (label: string, description: string, min: number, def: number) =>
@@ -65,13 +66,17 @@ export const TONE = {
     label: 'Auto Filter',
     description: 'Filter moved by an LFO and by the level of the sound: sweeps, wobble, auto-wah',
     groups: [
-      { label: '', params: ['type', 'cutoff', 'resonance', 'depth', 'rate', 'envelope', 'fall'] },
+      {
+        label: '',
+        params: ['type', 'sync', 'cutoff', 'resonance', 'depth', 'rate', 'envelope', 'fall'],
+      },
     ],
     params: {
       type: filterType,
       cutoff: cutoff(800),
       resonance: { ...resonance, default: 3 },
       depth: { ...octaves('Depth', 'How far the LFO moves the cutoff', 0, 1.5), automatable: true },
+      sync: syncRate,
       rate: rate(0.05, 30, 2),
       envelope: octaves('Env', 'How far a loud sound moves the cutoff', -5, 0),
       fall: seconds('Env fall', 'Time the level takes to fall', 0.01, 2, 0.15),

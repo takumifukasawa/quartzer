@@ -168,3 +168,23 @@ test('a change between opening or saving a file and following it is not lost', a
   await link.saveAs('a');
   expect(gain(session.get().project)).toBe(-7);
 });
+
+test('a slow save that ends after another project was opened belongs to the first', async () => {
+  const { session, link, files } = await setup();
+  const remembered: string[] = [];
+  files.remember = async (id) => void remembered.push(id);
+  const write = files.write;
+  let finish = () => {};
+  files.write = async (...args) => {
+    await new Promise<void>((r) => (finish = r));
+    return write(...args);
+  };
+  const saving = link.save('a.json');
+  await new Promise((r) => setImmediate(r));
+  session.replace(createProject('one-shot', 'second', 1));
+  const attached = link.attach(null);
+  finish();
+  await Promise.all([saving, attached]);
+  expect(remembered).toEqual(['p']);
+  expect(link.get().path).toBeNull();
+});

@@ -470,6 +470,12 @@
 .vn .param > .toggle .vn-toggle-button:not([data-on]):hover {
   background: var(--vn-control);
 }
+/* the tempo decides the value now: nothing to turn */
+.param[data-synced] > output {
+  align-self: center;
+  color: var(--vn-text-muted);
+  text-align: center;
+}
 /* the lane decides the value now, not the knob */
 .param[data-automated]::before {
   content: '';
@@ -632,4 +638,57 @@
 }
 .vn .strip-toggles .vn-toggle-button {
   width: 32px;
+}
+
+/* the sampler's sound */
+.sample-button {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sample-empty {
+  display: grid;
+  place-items: center;
+  color: var(--vn-text-muted);
+}
+.sample-view {
+  position: relative;
+}
+.graph .sample-rest {
+  fill: var(--vn-text-inert);
+}
+.graph .sample-wave {
+  fill: var(--vn-text);
+}
+.sample-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  margin-left: -5px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.sample-handle::before {
+  position: absolute;
+  inset: 0 5px;
+  width: 1px;
+  background: var(--vn-accent);
+  content: '';
+}
+.sample-handle[data-handle='loopStart']::before {
+  background: var(--vn-text-muted);
+}
+.pad-sample {
+  display: flex;
+  min-width: 0;
+  margin-left: auto;
+}
+.pad-sample .sample-button {
+  max-width: 96px;
+}
+/* a pad with a WAV file on it */
+.drum-pads button.drum-pad[data-recorded] small {
+  color: var(--vn-accent);
 }

@@ -8,7 +8,13 @@ export type Read = (param: string) => number;
  * loop. A movement that repeats has to use it, or the end of an exported loop does not meet its
  * beginning.
  */
-export type Fit = (hz: number) => number;
+export type Fit = {
+  (hz: number): number;
+  /** where a cycle of this (fitted) rate that began with the song or loop is now, or null while stopped */
+  phase?: (hz: number) => number | null;
+  /** the round of the loop that plays, and whether it plays from its start; null without a loop */
+  lap?: () => { index: number; frames: number; whole: boolean } | null;
+};
 
 /** A stereo effect. `process` works in place on `n` samples from `at`. */
 export type Effect = {
@@ -43,14 +49,51 @@ export function glides() {
   };
 }
 
+/**
+ * A rate that changes on its way through the loop does not add up to whole cycles, even when each
+ * of its values would. This measures one round and spreads what is missing over the next ones, so
+ * that the end meets the beginning: less than half a cycle per round.
+ */
+export function wholeLaps() {
+  let index = -1;
+  let whole = false;
+  let total = 0;
+  let correction = 0;
+  /** `cycles` that pass in `count` samples, corrected */
+  return (cycles: number, count: number, fit: Fit): number => {
+    const lap = fit.lap?.();
+    if (!lap) {
+      index = -1;
+      whole = false;
+      correction = 0;
+      return cycles;
+    }
+    if (lap.index !== index) {
+      if (whole && lap.index === index + 1) correction = (Math.round(total) - total) / lap.frames;
+      ({ index, whole } = lap);
+      total = 0;
+    }
+    total += cycles;
+    return cycles + correction * count;
+  };
+}
+
 /** A position in a cycle, 0..1, that moves by whole blocks. */
 export function cycle(sampleRate: number) {
   let phase = 0;
+  const close = wholeLaps();
   return {
     /** where this block starts and ends; the end may lie beyond 1 */
-    advance: (hz: number, count: number): readonly [from: number, to: number] => {
-      const from = phase;
-      const to = phase + (hz * count) / sampleRate;
+    advance: (
+      rate: number,
+      count: number,
+      fit: Fit,
+      sync?: unknown,
+    ): readonly [from: number, to: number] => {
+      const hz = fit(rate);
+      // on the beat wherever playback began
+      const from = (sync !== undefined && sync !== 'off' ? fit.phase?.(hz) : null) ?? phase;
+      const to = from + close((hz * count) / sampleRate, count, fit);
       phase = to - Math.floor(to);
       return [from, to];
     },

@@ -11,6 +11,7 @@ import { type CommandContext, type CommandDef, CommandError } from './define.ts'
 import { deviceCommands } from './device-commands.ts';
 import { generatorCommands } from './generator-commands.ts';
 import { projectCommands } from './project-commands.ts';
+import { sampleCommands } from './sample-commands.ts';
 import { trackCommands } from './track-commands.ts';
 
 /** Every edit there is. The editor, the CLI and edit files use this one table. */
@@ -19,6 +20,7 @@ export const COMMANDS = {
   ...trackCommands,
   ...clipCommands,
   ...deviceCommands,
+  ...sampleCommands,
   ...automationCommands,
   ...generatorCommands,
   ...beatCommands,

@@ -28,6 +28,7 @@ export type EnumParam = {
   default: string;
 };
 export type ParamDef = NumberParam | EnumParam;
+export type ParamValue = number | string;
 export type ParamTable = Readonly<Record<string, ParamDef>>;
 
 type NumberInput = Omit<NumberParam, 'kind' | 'precision' | 'step' | 'snap'> &
@@ -144,6 +145,27 @@ export const rate = (min: number, max: number, def: number): NumberParam => ({
   ),
   automatable: false,
 });
+const NOTE_VALUES = [
+  ...['1/1', '1/2D', '1/2', '1/2T', '1/4D', '1/4', '1/4T', '1/8D', '1/8', '1/8T'],
+  ...['1/16D', '1/16', '1/16T', '1/32'],
+];
+/** Note values instead of a free time or rate; `tempo-sync.ts` turns them into one. */
+export const syncTime: EnumParam = {
+  kind: 'enum',
+  label: 'Sync',
+  description:
+    'Sets the time to a note value at the tempo (D dotted, T triplet); off uses Time. One that is too long is halved until it fits',
+  options: ['off', ...NOTE_VALUES],
+  default: 'off',
+};
+export const syncRate: EnumParam = {
+  kind: 'enum',
+  label: 'Sync',
+  description:
+    'Sets one cycle to a note value at the tempo (D dotted, T triplet), starting on the beat; off uses Rate',
+  options: ['off', '4/1', '2/1', ...NOTE_VALUES],
+  default: 'off',
+};
 export const tone = (description: string, def: number): NumberParam => ({
   ...hertz('Tone', description, 200, 20000, def),
   step: 10,

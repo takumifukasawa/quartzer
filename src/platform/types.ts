@@ -1,8 +1,18 @@
+import type { DeviceType, ParamValue } from '../project/params.ts';
 import type { Project } from '../project/schema.ts';
 
 /** A project as kept by the app itself. `stamp` changes with every write. */
 export type StoredProject = { project: Project; savedAt: number; stamp: string };
 export type StoredEntry = { id: string; name: string; savedAt: number };
+
+/** Settings of an instrument that the person keeps for all projects. */
+export type StoredSound = {
+  id: string;
+  name: string;
+  type: DeviceType;
+  params: Record<string, ParamValue>;
+  savedAt: number;
+};
 
 /** A project file on disk. `text` is exactly what it holds. */
 export type DiskFile = { path: string; text: string };
@@ -43,8 +53,15 @@ export type Platform = {
     project: Project,
     expected: string | null,
   ) => Promise<{ ok: true; stamp: string } | { ok: false; other: StoredProject }>;
+  sounds: {
+    list: () => Promise<StoredSound[]>;
+    /** adds it, or replaces the one with its id */
+    put: (sound: StoredSound) => Promise<void>;
+    remove: (id: string) => Promise<void>;
+  };
   /** asks the person for a file; null when they choose none */
   openText: (accept: string) => Promise<{ name: string; text: string } | null>;
+  openBytes: (accept: string) => Promise<{ name: string; bytes: Uint8Array } | null>;
   saveFile: (name: string, data: Uint8Array<ArrayBuffer> | string, type: string) => Promise<void>;
   /** present where projects are kept in files on disk (the desktop app) */
   files?: ProjectFiles;

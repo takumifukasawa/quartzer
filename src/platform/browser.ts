@@ -1,8 +1,10 @@
-import type { Platform, StoredProject } from './types.ts';
+import type { Platform, StoredProject, StoredSound } from './types.ts';
 
 const DB = 'quartzer';
 const PROJECTS = 'projects';
 const META = 'meta';
+/** sounds share a store with other small things: a new one would wait for every other tab to close */
+const SOUND = 'sound/';
 
 const done = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
@@ -18,6 +20,17 @@ function open(): Promise<IDBDatabase> {
   };
   return done(request);
 }
+
+/** asks the person for a file; null when they choose none */
+const choose = (accept: string): Promise<File | null> =>
+  new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.oncancel = () => resolve(null);
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.click();
+  });
 
 /** IndexedDB, file inputs and downloads. */
 export function createBrowserPlatform(): Platform {
@@ -62,19 +75,29 @@ export function createBrowserPlatform(): Platform {
       await finished;
       return { ok: true, stamp };
     },
-    openText: (accept) =>
-      new Promise((resolve, reject) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = accept;
-        input.oncancel = () => resolve(null);
-        input.onchange = () => {
-          const file = input.files?.[0];
-          if (!file) resolve(null);
-          else file.text().then((text) => resolve({ name: file.name, text }), reject);
-        };
-        input.click();
-      }),
+    sounds: {
+      list: async () => {
+        const tx = (await database()).transaction(META);
+        const range = IDBKeyRange.bound(SOUND, `${SOUND}\uffff`);
+        return (await done(tx.objectStore(META).getAll(range))) as StoredSound[];
+      },
+      put: async (sound) => {
+        const tx = (await database()).transaction(META, 'readwrite');
+        await done(tx.objectStore(META).put(sound, SOUND + sound.id));
+      },
+      remove: async (id) => {
+        const tx = (await database()).transaction(META, 'readwrite');
+        await done(tx.objectStore(META).delete(SOUND + id));
+      },
+    },
+    openText: async (accept) => {
+      const file = await choose(accept);
+      return file && { name: file.name, text: await file.text() };
+    },
+    openBytes: async (accept) => {
+      const file = await choose(accept);
+      return file && { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    },
     saveFile: async (name, data, type) => {
       const url = URL.createObjectURL(new Blob([data], { type }));
       const link = document.createElement('a');

@@ -15,7 +15,7 @@ const chorus: EffectDef = {
     let last = NaN;
     return {
       process: (l, r, at, count, read, fit) => {
-        const [from, end] = lfo.advance(fit(read('rate')), count);
+        const [from, end] = lfo.advance(read('rate'), count, fit);
         const reach = to('depth', read('depth')) * CHORUS.reach * sampleRate;
         const wet = to('mix', read('mix'));
         const middle = CHORUS.middle * sampleRate;
@@ -46,14 +46,14 @@ const chorus: EffectDef = {
 /** seconds: the shortest delay, and what full depth adds */
 const FLANGER = { least: 0.0003, reach: 0.006 };
 const flanger: EffectDef = {
-  create: (sampleRate) => {
+  create: (sampleRate, params) => {
     const to = glides();
     const lfo = cycle(sampleRate);
     const lines = [delayLine(0.01, sampleRate), delayLine(0.01, sampleRate)] as const;
     const last = [NaN, NaN];
     return {
       process: (l, r, at, count, read, fit) => {
-        const [, end] = lfo.advance(fit(read('rate')), count);
+        const [, end] = lfo.advance(read('rate'), count, fit, params().sync);
         const reach = to('depth', read('depth')) * FLANGER.reach;
         const fb = to('feedback', read('feedback'));
         const wet = to('mix', read('mix'));
@@ -81,14 +81,14 @@ const STAGES = 6;
 /** octaves to each side at full depth */
 export const PHASER_REACH = 2;
 const phaser: EffectDef = {
-  create: (sampleRate) => {
+  create: (sampleRate, params) => {
     const to = glides();
     const lfo = cycle(sampleRate);
     const memory = [new Float64Array(STAGES), new Float64Array(STAGES)] as const;
     const fed = [0, 0];
     return {
       process: (l, r, at, count, read, fit) => {
-        const [phase] = lfo.advance(fit(read('rate')), count);
+        const [phase] = lfo.advance(read('rate'), count, fit, params().sync);
         const depth = to('depth', read('depth')) * PHASER_REACH;
         const centre = to('frequency', Math.log2(read('frequency')));
         const fb = to('feedback', read('feedback'));
@@ -128,7 +128,7 @@ const tremolo: EffectDef = {
     let begun = false;
     return {
       process: (l, r, at, count, read, fit) => {
-        const [from, end] = lfo.advance(fit(read('rate')), count);
+        const [from, end] = lfo.advance(read('rate'), count, fit, params().sync);
         const depth = to('depth', read('depth'));
         const offset = to('offset', read('offset') / 360);
         const shape = params().shape as Movement;
@@ -164,7 +164,7 @@ const vibrato: EffectDef = {
     return {
       process: (l, r, at, count, read, fit) => {
         const hz = fit(read('rate'));
-        const [, end] = lfo.advance(hz, count);
+        const [, end] = lfo.advance(read('rate'), count, fit);
         // the pitch follows the speed of the delay, so a slow movement needs a longer way
         const reach = to('reach', (2 ** (read('depth') / 12) - 1) / (2 * Math.PI * hz));
         const target = reach * (1 + wave(end)) * sampleRate;

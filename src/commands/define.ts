@@ -30,13 +30,14 @@ export type CommandDef<S extends z.ZodObject = z.ZodObject> = {
 /** Ties the type of `apply`'s arguments to the schema. */
 export const command = <S extends z.ZodObject>(def: CommandDef<S>): CommandDef<S> => def;
 
-type Listed = 'tracks' | 'clips' | 'devices' | 'automation' | 'generators';
+type Listed = 'tracks' | 'clips' | 'devices' | 'automation' | 'generators' | 'samples';
 const NOUN: Record<Listed, string> = {
   tracks: 'track',
   clips: 'clip',
   devices: 'device',
   automation: 'automation lane',
   generators: 'generator',
+  samples: 'sample',
 };
 
 export function find<K extends Listed>(

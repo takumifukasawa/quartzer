@@ -42,6 +42,8 @@ export function DrumPads({
           type="button"
           className="drum-pad"
           aria-pressed={p.id === piece}
+          data-piece={p.id}
+          data-recorded={device.pads?.[p.id] !== undefined || undefined}
           onClick={() => {
             onPiece(p.id);
             void player.preview(device.trackId, p.pitches[0], 110);

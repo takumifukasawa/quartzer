@@ -3,6 +3,7 @@ import { DRUMS } from './devices/drums.ts';
 import { DYNAMICS } from './devices/dynamics.ts';
 import { MODULATION } from './devices/modulation.ts';
 import { PITCH } from './devices/pitch.ts';
+import { SAMPLER } from './devices/sampler.ts';
 import { SPACE } from './devices/space.ts';
 import { STEREO } from './devices/stereo.ts';
 import { TONE } from './devices/tone.ts';
@@ -15,9 +16,11 @@ import {
   num,
   type ParamDef,
   type ParamTable,
+  type ParamValue,
   ratio,
   resonance,
   seconds,
+  syncTime,
 } from './param-def.ts';
 
 export type {
@@ -27,6 +30,7 @@ export type {
   NumberParam,
   ParamDef,
   ParamTable,
+  ParamValue,
 } from './param-def.ts';
 
 /**
@@ -176,9 +180,10 @@ export const DEVICES = {
     category: 'Space',
     label: 'Delay',
     description: 'Feedback delay',
-    groups: [{ label: '', params: ['time', 'feedback', 'tone', 'mix'] }],
+    groups: [{ label: '', params: ['sync', 'time', 'feedback', 'tone', 'mix'] }],
     params: {
-      time: seconds('Time', 'Delay time; it does not follow the tempo', 0.005, 2, 0.25),
+      sync: syncTime,
+      time: seconds('Time', 'Delay time while Sync is off', 0.005, 2, 0.25),
       feedback: ratio('Feedback', 'Share fed back into the delay', 0.35, 0.95),
       tone: num({
         label: 'Tone',
@@ -218,6 +223,7 @@ export const DEVICES = {
       mix: { ...ratio('Mix', 'Dry (0) to room (1)', 0.2), automatable: true },
     },
   },
+  ...SAMPLER,
   ...TONE,
   ...DYNAMICS,
   ...DISTORTION,
@@ -232,7 +238,6 @@ export type DeviceType = keyof typeof DEVICES;
 export const DEVICE_TYPES = (Object.keys(DEVICES) as DeviceType[]).sort(
   (a, b) => CATEGORIES.indexOf(DEVICES[a].category) - CATEGORIES.indexOf(DEVICES[b].category),
 );
-export type ParamValue = number | string;
 
 export const deviceDef = (type: DeviceType): DeviceDef => DEVICES[type];
 

@@ -65,27 +65,24 @@ export function OpenDialog({ first }: { first: boolean }) {
     const result = parseProject(file.text);
     if (!result.ok) return setProblems(result.problems);
     const stored = await platform.load(result.value.id);
-    const live = !first && current.id === result.value.id ? current : stored?.project;
+    // a copy from an earlier Quartzer is compared as it would open
+    const kept = stored && parseProject(JSON.stringify(stored.project));
+    const live =
+      !first && current.id === result.value.id ? current : kept?.ok ? kept.value : stored?.project;
     if (live && (await isInItsFile(live, platform.files)))
-      return app.open(result.value, 'file', disk ?? undefined);
+      return app.open(result.value, disk ?? undefined);
     // the same project in another state: ask before one replaces the other
     if (live && !sameProject(live, result.value)) setPending({ project: result.value, ...from });
-    else await app.open(result.value, 'file', disk ?? undefined);
+    else await app.open(result.value, disk ?? undefined);
   };
-  const openStored = async (id: string) => {
-    const stored = await platform.load(id);
-    if (!stored) return;
-    const result = parseProject(JSON.stringify(stored.project));
-    if (result.ok) await app.open(result.value, 'storage');
-    else setProblems(result.problems);
-  };
+  const openStored = async (id: string) => setProblems(await app.openStored(id));
 
   if (pending)
     return (
       <ConflictDialog
         file={pending.project}
         onCancel={() => setPending(null)}
-        onReplace={() => void app.open(pending.project, 'file', pending.disk)}
+        onReplace={() => void app.open(pending.project, pending.disk)}
       />
     );
   return (
@@ -178,7 +175,7 @@ export function StorageConflict() {
       footer={
         <>
           <Button onClick={() => void app.saveAs()}>Save this tab’s as JSON</Button>
-          <Button onClick={() => void app.open(other.project, 'storage')}>Use the other</Button>
+          <Button onClick={() => void app.openStored(other.project.id, true)}>Use the other</Button>
           <Button variant="primary" onClick={app.autosave.overwrite}>
             Keep this tab’s
           </Button>

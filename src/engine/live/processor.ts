@@ -1,5 +1,6 @@
 /** The audio thread: runs the engine and reports its state about 60 times a second. */
 import { createEngine } from '../core/engine.ts';
+import { createReceiver } from './sample-link.ts';
 import { type FromEngine, PROCESSOR, type ToEngine } from './messages.ts';
 
 declare const sampleRate: number;
@@ -11,6 +12,7 @@ declare function registerProcessor(name: string, ctor: new () => AudioWorkletPro
 
 class EngineProcessor extends AudioWorkletProcessor {
   readonly #engine = createEngine(sampleRate);
+  readonly #withSounds = createReceiver();
   #untilStatus = 0;
   #id = 0;
 
@@ -19,7 +21,7 @@ class EngineProcessor extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }: MessageEvent<ToEngine>) => {
       switch (data.type) {
         case 'plan':
-          return this.#engine.setPlan(data.plan);
+          return this.#engine.setPlan(this.#withSounds(data.plan));
         case 'play':
           this.#id = data.id;
           return this.#engine.play(data.options);
@@ -28,6 +30,12 @@ class EngineProcessor extends AudioWorkletProcessor {
         case 'stop':
           this.#id = data.id;
           return this.#engine.stop();
+        case 'click':
+          return this.#engine.setClick(data.on);
+        case 'noteOn':
+          return this.#engine.noteOn(data.trackId, data.pitch, data.velocity);
+        case 'noteOff':
+          return this.#engine.noteOff(data.trackId, data.pitch);
         case 'preview':
           return this.#engine.preview(data.trackId, data.pitch, data.velocity, data.seconds);
       }

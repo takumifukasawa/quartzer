@@ -12,9 +12,12 @@ import {
   TimeSwitch,
   Toggle,
 } from './kit/index.tsx';
+import { saveMidi } from './export.ts';
 import { FileStatus } from './FileStatus.tsx';
 import { Meter } from './Meters.tsx';
+import { PlayAlong, RecordButton } from './record/RecordControls.tsx';
 import { useValue } from './store/view.ts';
+import { importWav } from './wav-import.ts';
 
 function ProjectName() {
   const { session } = useApp();
@@ -120,11 +123,16 @@ export function TopBar() {
                 ]
               : [{ id: 'save', label: 'Save as JSON', hint: '⌘S' }]),
             { id: 'edits', label: 'Apply edit file…' },
+            { id: 'midi', label: 'Import MIDI file…' },
+            { id: 'wav', label: 'Import WAV file…' },
+            { id: 'save-midi', label: 'Export as MIDI file', disabled: !project.clips.length },
           ]}
           onSelect={(id) => {
             if (id === 'save') void app.save();
             else if (id === 'save-as') void app.saveAs();
-            else view.set({ dialog: id as 'start' | 'open' | 'edits' });
+            else if (id === 'wav') void importWav(app);
+            else if (id === 'save-midi') void saveMidi(app);
+            else view.set({ dialog: id as 'start' | 'open' | 'edits' | 'midi' });
           }}
         >
           Quartzer
@@ -137,7 +145,7 @@ export function TopBar() {
           label={undo ? `Undo ${undo} (⌘Z)` : 'Nothing to undo'}
           variant="ghost"
           disabled={!undo}
-          onClick={session.undo}
+          onClick={app.undo}
           data-testid="undo"
         >
           {Icons.undo}
@@ -146,7 +154,7 @@ export function TopBar() {
           label={redo ? `Redo ${redo} (⇧⌘Z)` : 'Nothing to redo'}
           variant="ghost"
           disabled={!redo}
-          onClick={session.redo}
+          onClick={app.redo}
           data-testid="redo"
         >
           {Icons.redo}
@@ -185,6 +193,7 @@ export function TopBar() {
           >
             {Icons.stop}
           </Button>
+          <RecordButton />
           <Toggle
             label="Loop"
             value={project.loop.enabled}
@@ -192,6 +201,7 @@ export function TopBar() {
           >
             {Icons.loop}
           </Toggle>
+          <PlayAlong />
         </div>
         <TimeSwitch />
         {audio === 'failed' && (

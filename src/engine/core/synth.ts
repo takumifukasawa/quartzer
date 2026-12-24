@@ -9,8 +9,17 @@ export type Voice = {
   key: string;
   /** a new voice cuts the sounding ones of the same group */
   choke?: string;
+  /** `render` gets a `right`, and `out` is the left side */
+  stereo?: boolean;
   /** adds `n` samples to `out` from `at` */
-  render: (out: Float32Array, at: number, n: number, params: PlanParams, read: Read) => void;
+  render: (
+    out: Float32Array,
+    at: number,
+    n: number,
+    params: PlanParams,
+    read: Read,
+    right?: Float32Array,
+  ) => void;
   /** note off after `frames` more samples */
   gate: (frames: number) => void;
   /** a quick fade, for a note that was deleted or is started again */
@@ -85,7 +94,8 @@ export function createVoice(
       if (held) left = Math.min(left, frames);
     },
     cut: () => release(0.005),
-    held: () => held,
+    // a note whose time is up ends by its own release, also when the same one starts again now
+    held: () => held && left > 0,
     done: () => env.done(),
   };
 }

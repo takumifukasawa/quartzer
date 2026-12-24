@@ -7,14 +7,18 @@ import { Mixer } from './bottom/Mixer.tsx';
 import { PianoRoll } from './bottom/PianoRoll.tsx';
 import { EditsDialog } from './dialogs/EditsDialog.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
+import { LeaveUnsaved } from './dialogs/LeaveUnsaved.tsx';
+import { MidiDialog } from './dialogs/MidiDialog.tsx';
 import { ProblemList } from './dialogs/ProblemList.tsx';
 import { FileConflict } from './dialogs/FileConflict.tsx';
 import { OpenDialog, StartDialog, StorageConflict } from './dialogs/ProjectDialogs.tsx';
+import { SoundsDialog } from './dialogs/SoundsDialog.tsx';
 import { IconButton, Icons, Segmented } from './kit/index.tsx';
 import { MeterProvider } from './Meters.tsx';
 import { useShortcuts } from './shortcuts.ts';
 import { SidePanel } from './side/SidePanel.tsx';
 import { type BottomTab, useValue } from './store/view.ts';
+import { useWavDrop } from './wav-import.ts';
 import { TopBar } from './TopBar.tsx';
 
 function Bottom() {
@@ -89,12 +93,33 @@ function Refused() {
   );
 }
 
+/** What was done differently than asked. */
+function Notice() {
+  const { view } = useApp();
+  const notice = useView((v) => v.notice);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => view.set({ notice: null }), 8000);
+    return () => clearTimeout(timer);
+  }, [notice, view]);
+  if (!notice) return null;
+  return (
+    <div className="toast" role="status">
+      <p>{notice}</p>
+      <IconButton label="Dismiss" variant="ghost" onClick={() => view.set({ notice: null })}>
+        {Icons.close}
+      </IconButton>
+    </div>
+  );
+}
+
 /** `first`: nothing was ever opened here, so a project has to be made or opened before editing */
 export function Shell({ first }: { first: boolean }) {
   const app = useApp();
   const dialog = useView((v) => v.dialog);
   const project = useProject();
   useShortcuts();
+  useWavDrop();
   useEffect(() => {
     document.title = `${project.name} – Quartzer`;
   }, [project.name]);
@@ -103,6 +128,7 @@ export function Shell({ first }: { first: boolean }) {
     if (app.file) return;
     // the last change may still wait for its save
     const leave = (e: BeforeUnloadEvent) => {
+      app.recorder.finish();
       if (app.autosave.get().status === 'saved') return;
       void app.autosave.flush();
       e.preventDefault();
@@ -123,12 +149,16 @@ export function Shell({ first }: { first: boolean }) {
         <Bottom />
       </div>
       <Refused />
+      <Notice />
       <StorageConflict />
+      <LeaveUnsaved />
       {app.file && <FileConflict link={app.file} />}
       {dialog === 'start' && <StartDialog first={needsProject} />}
       {dialog === 'open' && <OpenDialog first={needsProject} />}
       {dialog === 'export' && <ExportDialog />}
       {dialog === 'edits' && <EditsDialog />}
+      {dialog === 'midi' && <MidiDialog />}
+      {dialog === 'sounds' && <SoundsDialog />}
     </MeterProvider>
   );
 }

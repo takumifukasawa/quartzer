@@ -18,6 +18,7 @@ export type GraphId =
   | 'drive'
   | 'delay'
   | 'reverb'
+  | 'sample'
   | `drum-${DrumPiece}`
   | keyof typeof EFFECT_CURVES;
 
@@ -111,6 +112,17 @@ function reverb(d: Device): Point[] {
   return sampled((x) => Math.max(0, start - (x * 4) / decay));
 }
 
+/** the part of the file that is played */
+function sample(d: Device): Point[] {
+  const [start, end] = [Number(d.params.start), Number(d.params.end)];
+  return [
+    [start, 0],
+    [start, 1],
+    [Math.max(start, end), 1],
+    [Math.max(start, end), 0],
+  ];
+}
+
 const CURVES: Record<GraphId, (d: Device) => Point[]> = {
   wave,
   amp,
@@ -119,6 +131,7 @@ const CURVES: Record<GraphId, (d: Device) => Point[]> = {
   drive,
   delay,
   reverb,
+  sample,
   ...EFFECT_CURVES,
   ...(Object.fromEntries(
     DRUM_PIECES.map(({ id }) => [`drum-${id}`, (d: Device) => drumCurve(d, id)]),
@@ -134,6 +147,7 @@ export function graphOf(device: Device, firstParam: string): GraphId | null {
     const piece = DRUM_PIECES.find((p) => firstParam === drumParam(p.id, 'Tune'));
     return piece ? `drum-${piece.id}` : null;
   }
+  if (device.type === 'sampler') return firstParam === 'mode' ? 'sample' : 'amp';
   if (device.type !== 'synth') return device.type;
   const graphs: Record<string, GraphId> = {
     wave: 'wave',

@@ -34,5 +34,12 @@ export const Icons = {
   save: icon('M6 1.5v6M3.5 5 6 7.5 8.5 5M2 10.5h8'),
   vary: icon('M1 6c1.2-4 2.6-4 5 0s3.8 4 5 0'),
   power: icon('M6 1.5v4M3.4 3.2a3.8 3.8 0 1 0 5.2 0'),
+  record: icon('M6 2a4 4 0 1 0 0 8 4 4 0 0 0 0-8z', true),
+  metronome: icon('M4.2 1.5h3.6l2 9H2.2zM6 7.5l3.5-5'),
+  countIn: icon('M1.5 8.5v2M4.5 8.5v2M7.5 8.5v2M10.5 1.5v9'),
+  keys: icon('M1.5 2h9v8h-9zM4.5 2v4.5M7.5 2v4.5M4.5 6.5V10M7.5 6.5V10'),
+  midi: icon(
+    'M6 1.2a4.8 4.8 0 1 0 0 9.6 4.8 4.8 0 0 0 0-9.6zM3.4 6h.01M4.2 7.9h.01M6 8.6h.01M7.8 7.9h.01M8.6 6h.01',
+  ),
   check: icon('M2 6.5 4.8 9 10 3'),
 } as const;

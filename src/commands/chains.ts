@@ -192,7 +192,7 @@ export const CHAINS = {
     label: 'Wobble bass',
     description: 'A filter that opens and closes, then distortion',
     devices: [
-      d('autofilter', { type: 'lowpass', cutoff: 500, resonance: 5, depth: 2.2, rate: 4 }),
+      d('autofilter', { type: 'lowpass', cutoff: 500, resonance: 5, depth: 2.2, sync: '1/8' }),
       d('shaper', { shape: 'sine', amount: 8, output: -7 }),
       d('compressor', { threshold: -20, ratio: 4, makeup: 3 }),
     ],

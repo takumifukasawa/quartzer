@@ -44,7 +44,7 @@ const autofilter: EffectDef = {
     let level = 0;
     return {
       process: (l, r, at, count, read, fit) => {
-        const [phase] = lfo.advance(fit(read('rate')), count);
+        const [phase] = lfo.advance(read('rate'), count, fit, params().sync);
         const octaves =
           Math.log2(read('cutoff')) +
           read('depth') * Math.sin(2 * Math.PI * phase) +

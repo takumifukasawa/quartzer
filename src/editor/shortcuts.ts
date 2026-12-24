@@ -3,6 +3,7 @@ import type { Command } from '../commands/batch.ts';
 import { resolveClipNotes } from '../procedural/resolve.ts';
 import { TICKS_PER_SIXTEENTH } from '../project/time.ts';
 import { type App, useApp } from './app.ts';
+import { quantizeNotes } from './bottom/quantize.ts';
 import { editNotes } from './bottom/note-edits.ts';
 
 const isTyping = (t: EventTarget | null): boolean =>
@@ -10,6 +11,10 @@ const isTyping = (t: EventTarget | null): boolean =>
   (t.isContentEditable ||
     t instanceof HTMLTextAreaElement ||
     (t instanceof HTMLInputElement && !['checkbox', 'radio', 'button'].includes(t.type)));
+
+/** no shortcut works while text is typed or a dialog or menu is open */
+export const shortcutsBlocked = (e: KeyboardEvent): boolean =>
+  isTyping(e.target) || document.querySelector('dialog[open], .menu') !== null;
 
 function selectedClip({ session, view }: App) {
   return session.current().clips.find((c) => c.id === view.get().clipId);
@@ -78,27 +83,37 @@ function nudge(app: App, key: string, large: boolean): boolean {
   return true;
 }
 
+/** The selected notes, or all of the clip, towards the grid of the piano roll. */
+export function quantize({ session, view }: Pick<App, 'session' | 'view'>) {
+  const v = view.get();
+  const project = session.current();
+  const clip = project.clips.find((c) => c.id === v.clipId);
+  if (!clip || v.tab !== 'notes') return;
+  const notes = resolveClipNotes(project, clip);
+  const chosen = notes.filter((n) => v.noteIds.includes(n.id));
+  const grid = clip.timeBase === 'ticks' ? v.snapTicks : v.snapSeconds;
+  const commands = quantizeNotes(project, clip, chosen.length ? chosen : notes, grid, v.quantize);
+  if (commands.length) session.run('Quantize', commands);
+}
+
 /** Keys for the whole window. None of them work while text is typed or a dialog is open. */
 export function useShortcuts(): void {
   const app = useApp();
   useEffect(() => {
-    const blocked = (e: KeyboardEvent) =>
-      isTyping(e.target) || document.querySelector('dialog[open], .menu') !== null;
-
     // Space always plays, also when the last click left the focus on a button
     const space = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || blocked(e)) return;
+      if (e.code !== 'Space' || e.metaKey || e.ctrlKey || e.altKey || shortcutsBlocked(e)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) app.togglePlay();
     };
     const keys = (e: KeyboardEvent) => {
-      if (e.defaultPrevented || blocked(e)) return;
+      if (e.defaultPrevented || shortcutsBlocked(e)) return;
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       const { session, view } = app;
-      if (mod && key === 'z') (e.shiftKey ? session.redo : session.undo)();
-      else if (mod && key === 'y') session.redo();
+      if (mod && key === 'z') (e.shiftKey ? app.redo : app.undo)();
+      else if (mod && key === 'y') app.redo();
       else if (mod && key === 's') void (e.shiftKey ? app.saveAs() : app.save());
       else if (mod && key === 'd') duplicate(app);
       else if (mod && 'cxv'.includes(key)) {
@@ -108,7 +123,10 @@ export function useShortcuts(): void {
       } else if (!mod && !e.altKey && key === 'b') {
         if (view.get().tab !== 'notes') return;
         view.set({ draw: !view.get().draw });
-      } else if (mod && key === 'a') {
+      } else if (!mod && !e.altKey && key === 'r' && !e.repeat) app.toggleRecord();
+      else if (!mod && !e.altKey && key === 'm' && !e.repeat) view.set({ keys: !view.get().keys });
+      else if (!mod && !e.altKey && key === 'q') quantize(app);
+      else if (mod && key === 'a') {
         const clip = selectedClip(app);
         if (!clip || view.get().tab !== 'notes') return;
         view.set({ noteIds: resolveClipNotes(session.current(), clip).map((n) => n.id) });

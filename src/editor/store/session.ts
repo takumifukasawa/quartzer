@@ -34,6 +34,10 @@ export type Session = {
   /** another project: the history starts again */
   replace: (project: Project) => void;
   clearProblems: () => void;
+  /** shows why something could not be done */
+  refuse: (problems: readonly Problem[]) => void;
+  /** called with the project an edit is about to confirm; it may confirm something else first */
+  beforeCommit: (listener: (next: Project) => void) => void;
 };
 
 const LIMIT = 300;
@@ -45,7 +49,16 @@ export function createSession(initial: Project): Session {
     state = { ...state, ...next };
     for (const l of [...listeners]) l();
   };
-  const commit = (label: string, project: Project) =>
+  let before: (next: Project) => void = () => {};
+  const commit = (label: string, next: Project) => {
+    const was = state.project;
+    before(next);
+    const { revision } = state.project;
+    // something else came first: this one is newer
+    const project =
+      state.project === was || next.revision > revision
+        ? next
+        : { ...next, revision: revision + 1 };
     set({
       project,
       draft: null,
@@ -53,6 +66,7 @@ export function createSession(initial: Project): Session {
       redo: [],
       problems: [],
     });
+  };
   /** older content under a new revision, so edits written for the undone state are refused */
   const travel = (from: 'undo' | 'redo', to: 'undo' | 'redo') => {
     const step = state[from].at(-1);
@@ -105,7 +119,7 @@ export function createSession(initial: Project): Session {
       const result = applyBatch(state.project, input);
       if (!result.ok) return result;
       commit(result.value.label, result.value.project);
-      return { ok: true, value: result.value.project };
+      return { ok: true, value: state.project };
     },
     undo: () => travel('undo', 'redo'),
     redo: () => travel('redo', 'undo'),
@@ -115,6 +129,10 @@ export function createSession(initial: Project): Session {
       if (project.revision <= above) set({ project: { ...project, revision: above + 1 } });
     },
     replace: (project) => set({ project, draft: null, undo: [], redo: [], problems: [] }),
+    beforeCommit: (listener) => {
+      before = listener;
+    },
     clearProblems: () => set({ problems: [] }),
+    refuse: (problems) => set({ problems }),
   };
 }

@@ -2,7 +2,8 @@ import { zipSync } from 'fflate';
 import type { RenderedFile } from '../engine/live/renderer.ts';
 import { type BitDepth, encodeWav } from '../engine/wav.ts';
 import type { Platform } from '../platform/types.ts';
-import { fileName } from './app.ts';
+import { projectToMidi } from '../commands/midi-file.ts';
+import { type App, fileName } from './app.ts';
 
 export type NamedFile = { name: string; file: RenderedFile };
 
@@ -33,4 +34,10 @@ export async function saveWavs(
     zip as Uint8Array<ArrayBuffer>,
     'application/zip',
   );
+}
+
+/** The notes of all tracks; sounds, volumes and effects have no place in a MIDI file. */
+export async function saveMidi({ session, platform }: App): Promise<void> {
+  const { project } = session.get();
+  await platform.saveFile(`${fileName(project.name)}.mid`, projectToMidi(project), 'audio/midi');
 }

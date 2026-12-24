@@ -8,10 +8,17 @@ import type { Voice } from './synth.ts';
 /** the longest stretch rendered with one set of parameter values */
 export const BLOCK = 32;
 const SMOOTH = 0.13;
+/** keys of notes that are played by hand; the project does not know them */
+export const LIVE = 'live/';
+const byHand = (key: string) => key.startsWith(LIVE) || key.startsWith('preview/');
 
 export type Channel = {
   update: (track: PlanTrack) => void;
   start: (event: PlanEvent, gateFrames: number) => void;
+  /** a note that began `skip` frames ago; only instruments that can start inside one */
+  chase: (event: PlanEvent, gateFrames: number, skip: number) => void;
+  /** ends the held note with this key */
+  release: (key: string) => void;
   /** renders the track and adds it to the output; `time` is the song time in seconds */
   mixInto: (
     l: Float32Array,
@@ -22,12 +29,17 @@ export type Channel = {
     audible: boolean,
     fit: Fit,
   ) => void;
-  /** every held note ends within `frames` (the loop end, a stop) */
+  /** every held note of the project ends within `frames` (the loop end, a stop) */
   gateAll: (frames: number) => void;
   voices: () => number;
   /** the highest level since the last call */
   takePeak: () => number;
 };
+
+const soundIds = ({ instrument }: PlanTrack) =>
+  Object.entries(instrument?.sounds ?? {})
+    .map(([slot, s]) => `${slot}:${s.id}`)
+    .join();
 
 /** One track: voices, effects, then volume, pan and mute. */
 export function createChannel(sampleRate: number, first: PlanTrack): Channel {
@@ -48,6 +60,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       const curve = curves[id];
       return curve ? curveValue(curve, time, logCurves.includes(id)) : (params[id] as number);
     };
+  let sounding = soundIds(first);
   let readInstrument: Read | null = null;
   let chain: { id: string; read: Read; effect: Effect }[] = [];
 
@@ -74,39 +87,57 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       }
       return [{ id: d.id, read: reader(d), effect }];
     });
+    // another recording: the old one does not belong to the notes any more
+    if (soundIds(next) !== sounding) for (const v of voices) v.cut();
+    sounding = soundIds(next);
     const keys = new Set(next.events.map((e) => e.key));
-    for (const v of voices)
-      if (v.held() && !v.key.startsWith('preview/') && !keys.has(v.key)) v.cut();
+    for (const v of voices) if (v.held() && !byHand(v.key) && !keys.has(v.key)) v.cut();
   };
   update(first);
 
+  const start = (event: PlanEvent, gateFrames: number, skip = 0) => {
+    const { instrument } = track;
+    if (!instrument?.enabled) return;
+    // the same note again while it is held (it was dragged later): never two at once
+    for (const v of voices) if (v.key === event.key && v.held()) v.cut();
+    const voice = INSTRUMENTS[instrument.type]?.voice(
+      sampleRate,
+      event,
+      gateFrames,
+      instrument.params,
+      instrument.sounds,
+      skip,
+    );
+    if (!voice) return;
+    // what a later note had ended before the start position was never heard
+    if (voice.choke && skip) voices = voices.filter((v) => v.choke !== voice.choke);
+    else if (voice.choke) for (const v of voices) if (v.choke === voice.choke) v.cut();
+    voices.push(voice);
+  };
+
   return {
     update,
-    start: (event, gateFrames) => {
-      const { instrument } = track;
-      if (!instrument?.enabled) return;
-      // the same note again while it is held (it was dragged later): never two at once
-      for (const v of voices) if (v.key === event.key && v.held()) v.cut();
-      const voice = INSTRUMENTS[instrument.type]?.voice(
-        sampleRate,
-        event,
-        gateFrames,
-        instrument.params,
-      );
-      if (!voice) return;
-      if (voice.choke) for (const v of voices) if (v.choke === voice.choke) v.cut();
-      voices.push(voice);
+    start,
+    chase: (event, gateFrames, skip) => {
+      const type = track.instrument?.type;
+      if (type && INSTRUMENTS[type]?.chase) start(event, gateFrames, skip);
+    },
+    release: (key) => {
+      for (const v of voices) if (v.key === key) v.gate(0);
     },
     mixInto: (l, r, at, n, now, audible, fit) => {
       time = now;
       mono.fill(0);
       const { instrument } = track;
-      if (instrument && readInstrument) {
-        for (const v of voices) v.render(mono, 0, n, instrument.params, readInstrument);
-        if (voices.some((v) => v.done())) voices = voices.filter((v) => !v.done());
-      } else voices = [];
+      const read = readInstrument;
+      if (instrument && read)
+        for (const v of voices) if (!v.stereo) v.render(mono, 0, n, instrument.params, read);
       left.set(mono);
       right.set(mono);
+      if (instrument && read) {
+        for (const v of voices) if (v.stereo) v.render(left, 0, n, instrument.params, read, right);
+        if (voices.some((v) => v.done())) voices = voices.filter((v) => !v.done());
+      } else voices = [];
       for (const { effect, read } of chain) effect.process(left, right, 0, n, read, fit);
 
       const { curves } = track;
@@ -132,7 +163,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       }
     },
     gateAll: (frames) => {
-      for (const v of voices) v.gate(frames);
+      for (const v of voices) if (!v.key.startsWith(LIVE)) v.gate(frames);
     },
     voices: () => voices.length,
     takePeak: () => {

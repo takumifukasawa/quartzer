@@ -7,6 +7,7 @@ import { TICKS_PER_BAR } from '../../project/time.ts';
 import { useApp, useProject, useView } from '../app.ts';
 import { Button, EditField, Icons, NumberField, Select, TextField, Toggle } from '../kit/index.tsx';
 import { SECOND_SNAPS, TICK_SNAPS } from '../timeline.ts';
+import { quantize } from '../shortcuts.ts';
 import { editNotes, lockNotes } from './note-edits.ts';
 import { PIANO_ZOOM } from './piano-zoom.ts';
 
@@ -116,6 +117,22 @@ export function PianoTools(p: {
           }
         />
       </label>
+      <Button
+        tip="Move the selected notes, or all of them, to the grid (Q)"
+        disabled={!notes.length || !(seconds ? v.snapSeconds : v.snapTicks)}
+        onClick={() => quantize(app)}
+      >
+        Quantize
+      </Button>
+      <div className="field-zoom">
+        <NumberField
+          label="Quantize strength"
+          value={Math.round(v.quantize * 100)}
+          spec={{ min: 0, max: 100, step: 1, snap: 10, precision: 0, unit: '%' }}
+          onChange={(to) => view.set({ quantize: to / 100 })}
+          tip="How far Quantize moves the notes. 100% puts them on the grid"
+        />
+      </div>
       <Toggle
         label={
           pattern || beat || humanize
