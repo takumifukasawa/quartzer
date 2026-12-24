@@ -4,7 +4,8 @@ import { dbToGain, decayFactor } from '../dsp/math.ts';
 import { createNoise, waveSample } from '../dsp/oscillator.ts';
 import { KITS, type Layer } from './drum-kits.ts';
 import { KIT_GAINS } from './drum-levels.ts';
-import type { PlanEvent, PlanParams } from './plan.ts';
+import { createDrumSampleVoice, drumSampleSeconds } from './drum-samples.ts';
+import type { PlanEvent, PlanParams, PlanSounds } from './plan.ts';
 import type { Voice } from './synth.ts';
 
 /** the same headroom as a voice of the synth */
@@ -95,9 +96,17 @@ export function createDrumVoice(
   sampleRate: number,
   event: PlanEvent,
   params: PlanParams,
+  sounds?: PlanSounds,
 ): Voice | null {
   const piece = drumAt(event.pitch)?.id;
   if (!piece) return null;
+  // a closed hat ends an open one, and every other piece only itself
+  const choke = piece === 'openHat' || piece === 'closedHat' ? 'hat' : piece;
+  const sample = sounds?.[piece];
+  if (sample) {
+    const voice = createDrumSampleVoice(sampleRate, event, params, piece, sample);
+    return voice && { ...voice, choke };
+  }
   const kit = params.kit as DrumKit;
   const recipe = KITS[kit][piece];
   const num = (knob: 'Tune' | 'Decay' | 'Tone' | 'Level') =>
@@ -122,8 +131,7 @@ export function createDrumVoice(
 
   return {
     key: event.key,
-    // a closed hat ends an open one, and every other piece only itself
-    choke: piece === 'openHat' || piece === 'closedHat' ? 'hat' : piece,
+    choke,
     render: (out, at, n) => {
       for (let i = 0; i < n && !ended; i++) {
         let x = 0;
@@ -158,7 +166,11 @@ export function createDrumVoice(
 }
 
 /** Seconds the longest of these strokes rings. */
-export function drumTail(params: PlanParams, events: readonly PlanEvent[]): number {
+export function drumTail(
+  params: PlanParams,
+  events: readonly PlanEvent[],
+  sounds?: PlanSounds,
+): number {
   const pieces = new Set<DrumPiece>();
   for (const e of events) {
     const piece = drumAt(e.pitch)?.id;
@@ -166,6 +178,11 @@ export function drumTail(params: PlanParams, events: readonly PlanEvent[]): numb
   }
   let longest = 0;
   for (const piece of pieces) {
+    const sample = sounds?.[piece];
+    if (sample) {
+      longest = Math.max(longest, drumSampleSeconds(params, piece, sample));
+      continue;
+    }
     const { layers } = KITS[params.kit as DrumKit][piece];
     const decay = Math.max(1, params[drumParam(piece, 'Decay')] as number);
     for (const l of layers)

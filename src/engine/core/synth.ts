@@ -9,7 +9,9 @@ export type Voice = {
   key: string;
   /** a new voice cuts the sounding ones of the same group */
   choke?: string;
-  /** adds `n` samples to `out` from `at`; a stereo instrument gets a `right` and `out` is left */
+  /** `render` gets a `right`, and `out` is the left side */
+  stereo?: boolean;
+  /** adds `n` samples to `out` from `at` */
   render: (
     out: Float32Array,
     at: number,

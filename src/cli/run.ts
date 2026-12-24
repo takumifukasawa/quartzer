@@ -35,9 +35,11 @@ const USAGE = `quartzer <command>
   render <file> [--out <wav>] [--range project|loop|<s>..<s>] [--clip <id>]
          [--mode loop|one-shot] [--tracks a,b] [--stems] [--rate 48000|44100] [--force]
                                        WAV and levels; without --out only the levels
-  wav-import <file> <wav> --out <file> [--track <id>] [--at <ticks>] [--name <name>] [--force]
+  wav-import <file> <wav> --out <file> [--track <id> [--piece <sound>]]
+         [--at <ticks>] [--name <name>] [--force]
                                        a new track that plays the WAV file, or with --track the
-                                       sound of the sampler on that track
+                                       sound of the sampler on that track; --piece (kick,
+                                       snare, ...) puts it on a pad of a drum track
   midi-export <file> --out <mid> [--force]
                                        the notes of all tracks (rules applied)
   midi-import <mid> --out <file> [--name <name>] [--force]
@@ -245,6 +247,7 @@ const VALUES = [
   'rate',
   'track',
   'at',
+  'piece',
 ];
 const SWITCHES = ['full', 'dry-run', 'force', 'stems', 'help'];
 

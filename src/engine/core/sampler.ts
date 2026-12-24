@@ -128,6 +128,7 @@ export function createSampleVoice(
 
   return {
     key: event.key,
+    stereo: true,
     // like a drum: the same key again takes the place of the sound that still rings
     ...(oneShot ? { choke: `key-${event.pitch}` } : {}),
     render: (l, at, n, params, value, r = l) => {

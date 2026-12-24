@@ -257,7 +257,7 @@ describe('sounds in a project', () => {
     const [send, receive] = [createSender(), createReceiver()];
     const size = (p: Project) => {
       const wire = send(compile(p));
-      const sent = wire.tracks[0]?.instrument?.sample?.data.length;
+      const sent = wire.tracks[0]?.instrument?.sounds?.main?.data.length;
       const got = receive(structuredClone(wire));
       expect(got).toEqual(compile(p));
       return sent;

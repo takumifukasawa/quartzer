@@ -1,4 +1,5 @@
 import { encodeSamples, MAX_SAMPLE_SECONDS } from '../project/samples.ts';
+import type { DrumPiece } from '../project/devices/drums.ts';
 import type { Project, Sample } from '../project/schema.ts';
 import type { Command } from './batch.ts';
 
@@ -125,5 +126,19 @@ export function importWavCommands(
   ];
 }
 
+/** Puts a sound on a pad of a drum kit. */
+export const padCommands = (
+  wav: WavFile,
+  name: string,
+  deviceId: string,
+  piece: DrumPiece,
+  id: string,
+): Command[] => [
+  addSample(wav, name, id),
+  { op: 'device.setSample', deviceId, piece, sampleId: id },
+];
+
+export const drumsOf = (p: Project, trackId: string) =>
+  p.devices.find((d) => d.trackId === trackId && d.type === 'drums');
 export const samplerOf = (p: Project, trackId: string) =>
   p.devices.find((d) => d.trackId === trackId && d.type === 'sampler');

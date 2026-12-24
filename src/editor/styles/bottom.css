@@ -680,3 +680,15 @@
 .sample-handle[data-handle='loopStart']::before {
   background: var(--vn-text-muted);
 }
+.pad-sample {
+  display: flex;
+  min-width: 0;
+  margin-left: auto;
+}
+.pad-sample .sample-button {
+  max-width: 96px;
+}
+/* a pad with a WAV file on it */
+.drum-pads button.drum-pad[data-recorded] small {
+  color: var(--vn-accent);
+}

@@ -32,7 +32,7 @@ export function tailSeconds(plan: Plan, trackIds?: readonly string[]): number {
   for (const t of plan.tracks) {
     if (trackIds && !trackIds.includes(t.id)) continue;
     let tail = t.instrument
-      ? (INSTRUMENTS[t.instrument.type]?.tail(t.instrument.params, t.events, t.instrument.sample) ??
+      ? (INSTRUMENTS[t.instrument.type]?.tail(t.instrument.params, t.events, t.instrument.sounds) ??
         0)
       : 0;
     for (const e of t.effects) if (e.enabled) tail += EFFECTS[e.type]?.tail(e.params) ?? 0;

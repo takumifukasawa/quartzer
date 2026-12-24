@@ -1,11 +1,11 @@
 import { z } from 'zod';
-import { sampleDataProblem, sampleProblem } from '../project/samples.ts';
-import { zId, zSample } from '../project/schema.ts';
+import { sampleDataProblem, sampleProblem, samplesOf } from '../project/samples.ts';
+import { zDrumPiece, zId, zSample } from '../project/schema.ts';
 import { command, CommandError, find, type ProjectDraft, removeWhere } from './define.ts';
 
-/** A sound stays as long as a sampler uses it; Undo brings both back. */
+/** A sound stays as long as an instrument uses it; Undo brings both back. */
 export function dropUnusedSamples(d: ProjectDraft) {
-  const used = new Set(d.devices.map((x) => x.sampleId));
+  const used = new Set(d.devices.flatMap(samplesOf));
   if (d.samples.some((s) => !used.has(s.id))) removeWhere(d.samples, (s) => !used.has(s.id));
 }
 
@@ -23,14 +23,25 @@ export const sampleCommands = {
   }),
   'device.setSample': command({
     description:
-      'Choose the sound of a sampler, or none (null). Its settings stay. A sound that no sampler uses any more is removed from the project.',
-    args: z.strictObject({ deviceId: zId, sampleId: zId.nullable() }),
-    apply: (d, { deviceId, sampleId }) => {
+      'Choose the sound of a sampler, or none (null). For drums, `piece` says which sound of the kit it replaces, and null brings the one of the kit back. The settings stay. A sound that no instrument uses any more is removed from the project.',
+    args: z.strictObject({ deviceId: zId, sampleId: zId.nullable(), piece: zDrumPiece.optional() }),
+    apply: (d, { deviceId, sampleId, piece }) => {
       const device = find(d, 'devices', deviceId);
-      if (device.type !== 'sampler')
-        throw new CommandError('conflict', 'only a sampler has a sample', deviceId);
-      if (sampleId === null) delete device.sampleId;
-      else device.sampleId = find(d, 'samples', sampleId).id;
+      const id = sampleId === null ? null : find(d, 'samples', sampleId).id;
+      if (device.type === 'drums') {
+        if (!piece) throw new CommandError('invalid-argument', 'drums need a `piece`', deviceId);
+        const { [piece]: _, ...rest } = device.pads ?? {};
+        const pads = id === null ? rest : { ...rest, [piece]: id };
+        if (Object.keys(pads).length) device.pads = pads;
+        else delete device.pads;
+      } else if (device.type !== 'sampler' || piece)
+        throw new CommandError(
+          'conflict',
+          'only samplers and pads of drums have samples',
+          deviceId,
+        );
+      else if (id === null) delete device.sampleId;
+      else device.sampleId = id;
       dropUnusedSamples(d);
     },
   }),

@@ -1,6 +1,6 @@
 import { base64Length, fromBase64, isBase64, toBase64 } from './base64.ts';
 import type { Problem } from './problems.ts';
-import type { Project, Sample } from './schema.ts';
+import type { Device, Project, Sample } from './schema.ts';
 
 /** Sounds live inside the project, so one file is the whole song; these limits keep it usable. */
 export const MAX_SAMPLE_SECONDS = 60;
@@ -43,6 +43,12 @@ export function sampleProblem(s: Sample): string | null {
 export const sampleDataProblem = (s: Pick<Sample, 'data'>): string | null =>
   isBase64(s.data) ? null : 'data is not base64';
 
+/** Ids of the sounds a device plays. */
+export const samplesOf = (d: Pick<Device, 'sampleId' | 'pads'>): string[] => [
+  ...(d.sampleId === undefined ? [] : [d.sampleId]),
+  ...Object.values(d.pads ?? {}),
+];
+
 export function samplesProblems(p: Pick<Project, 'samples' | 'devices'>): Problem[] {
   const out: Problem[] = [];
   let total = 0;
@@ -64,17 +70,19 @@ export function samplesProblems(p: Pick<Project, 'samples' | 'devices'>): Proble
       message: 'the sounds of the project are too large together (at most about 48 MB)',
     });
   p.devices.forEach((d, i) => {
-    if (d.sampleId === undefined) return;
-    const path = `devices.${i}.sampleId`;
-    if (d.type !== 'sampler')
+    const path = `devices.${i}`;
+    if (d.sampleId !== undefined && d.type !== 'sampler')
       out.push({ code: 'conflict', path, targetId: d.id, message: 'only a sampler has a sample' });
-    else if (!p.samples.some((s) => s.id === d.sampleId))
-      out.push({
-        code: 'unknown-id',
-        path,
-        targetId: d.id,
-        message: `sample "${d.sampleId}" does not exist`,
-      });
+    if (d.pads && d.type !== 'drums')
+      out.push({ code: 'conflict', path, targetId: d.id, message: 'only drums have pads' });
+    for (const id of samplesOf(d))
+      if (!p.samples.some((s) => s.id === id))
+        out.push({
+          code: 'unknown-id',
+          path,
+          targetId: d.id,
+          message: `sample "${id}" does not exist`,
+        });
   });
   return out;
 }

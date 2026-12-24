@@ -36,6 +36,11 @@ export type Channel = {
   takePeak: () => number;
 };
 
+const soundIds = ({ instrument }: PlanTrack) =>
+  Object.entries(instrument?.sounds ?? {})
+    .map(([slot, s]) => `${slot}:${s.id}`)
+    .join();
+
 /** One track: voices, effects, then volume, pan and mute. */
 export function createChannel(sampleRate: number, first: PlanTrack): Channel {
   let track = first;
@@ -55,7 +60,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       const curve = curves[id];
       return curve ? curveValue(curve, time, logCurves.includes(id)) : (params[id] as number);
     };
-  let sounding = first.instrument?.sample?.id;
+  let sounding = soundIds(first);
   let readInstrument: Read | null = null;
   let chain: { id: string; read: Read; effect: Effect }[] = [];
 
@@ -83,8 +88,8 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       return [{ id: d.id, read: reader(d), effect }];
     });
     // another recording: the old one does not belong to the notes any more
-    if (next.instrument?.sample?.id !== sounding) for (const v of voices) v.cut();
-    sounding = next.instrument?.sample?.id;
+    if (soundIds(next) !== sounding) for (const v of voices) v.cut();
+    sounding = soundIds(next);
     const keys = new Set(next.events.map((e) => e.key));
     for (const v of voices) if (v.held() && !byHand(v.key) && !keys.has(v.key)) v.cut();
   };
@@ -100,7 +105,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       event,
       gateFrames,
       instrument.params,
-      instrument.sample,
+      instrument.sounds,
       skip,
     );
     if (!voice) return;
@@ -124,22 +129,15 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       time = now;
       mono.fill(0);
       const { instrument } = track;
-      if (instrument && readInstrument) {
-        const wide = INSTRUMENTS[instrument.type]?.stereo;
-        left.fill(0);
-        right.fill(0);
-        for (const v of voices)
-          v.render(wide ? left : mono, 0, n, instrument.params, readInstrument, right);
+      const read = readInstrument;
+      if (instrument && read)
+        for (const v of voices) if (!v.stereo) v.render(mono, 0, n, instrument.params, read);
+      left.set(mono);
+      right.set(mono);
+      if (instrument && read) {
+        for (const v of voices) if (v.stereo) v.render(left, 0, n, instrument.params, read, right);
         if (voices.some((v) => v.done())) voices = voices.filter((v) => !v.done());
-        if (!wide) {
-          left.set(mono);
-          right.set(mono);
-        }
-      } else {
-        voices = [];
-        left.fill(0);
-        right.fill(0);
-      }
+      } else voices = [];
       for (const { effect, read } of chain) effect.process(left, right, 0, n, read, fit);
 
       const { curves } = track;

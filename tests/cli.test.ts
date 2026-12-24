@@ -78,6 +78,10 @@ describe('cli', () => {
     expect(JSON.stringify(full.samples).length).toBeLessThan(300);
     const levels = (await cli('render', out, '--tracks', track.id)).json();
     expect(levels.files[0].peakDb).toBeCloseTo(-6, 0);
+    const pad = ['--out', out, '--force', '--track', 'drums', '--piece'];
+    expect((await cli('wav-import', file, wav, ...pad, 'snare')).code).toBe(0);
+    expect((await cli('inspect', out)).json().tracks[2].devices[0].pads).toHaveProperty('snare');
+    expect((await cli('wav-import', file, wav, ...pad, 'gong')).code).toBe(2);
     // neither a WAV file nor a sampler
     expect((await cli('wav-import', file, file, '--out', out, '--force')).code).toBe(1);
     expect((await cli('wav-import', file, wav, '--out', out, '--track', 'lead')).code).toBe(2);

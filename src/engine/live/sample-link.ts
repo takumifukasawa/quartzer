@@ -9,8 +9,16 @@ const NONE = new Int16Array(0);
 const mapSamples = (plan: Plan, change: (s: PlanSample) => PlanSample): Plan => ({
   ...plan,
   tracks: plan.tracks.map((t) =>
-    t.instrument?.sample
-      ? { ...t, instrument: { ...t.instrument, sample: change(t.instrument.sample) } }
+    t.instrument?.sounds
+      ? {
+          ...t,
+          instrument: {
+            ...t.instrument,
+            sounds: Object.fromEntries(
+              Object.entries(t.instrument.sounds).map(([slot, s]) => [slot, change(s)]),
+            ),
+          },
+        }
       : t,
   ),
 });

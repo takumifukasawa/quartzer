@@ -35,7 +35,7 @@ export function SoundsDialog() {
       }
     >
       <p className="note-text">
-        {`Keeps the settings of this ${kind} for all projects. Its effects and automation are not part of it.`}
+        {`Keeps the settings of this ${kind} for all projects. Its effects and automation are not part of it.${device.pads ? ' Nor are its WAV files.' : ''}`}
       </p>
       <TextField
         aria-label="Name of the sound"

@@ -16,18 +16,23 @@ const choose = async (page: Page, open: () => Promise<void>, name: string, buffe
   await open();
   await (await chooser).setFiles({ name, mimeType: 'audio/wav', buffer });
 };
-const drop = (page: Page, selector: string, name: string, bytes: Buffer) =>
+const drop = (page: Page, selector: string, files: Record<string, Buffer>) =>
   page.evaluate(
-    ([to, file, data]) => {
+    ({ to, list }) => {
       const dataTransfer = new DataTransfer();
-      const content = Uint8Array.from(atob(data!), (c) => c.charCodeAt(0));
-      dataTransfer.items.add(new File([content], file!, { type: 'audio/wav' }));
-      const target = document.querySelector(to!)!;
+      for (const [name, data] of list) {
+        const content = Uint8Array.from(atob(data), (c) => c.charCodeAt(0));
+        dataTransfer.items.add(new File([content], name, { type: 'audio/wav' }));
+      }
+      const target = document.querySelector(to)!;
       const box = target.getBoundingClientRect();
       const at = { clientX: box.left + 240, clientY: box.top + 10 };
       target.dispatchEvent(new DragEvent('drop', { bubbles: true, dataTransfer, ...at }));
     },
-    [selector, name, bytes.toString('base64')],
+    {
+      to: selector,
+      list: Object.entries(files).map(([name, b]) => [name, b.toString('base64')] as const),
+    },
   );
 
 test('WAV file: import, hear it, choose its part, replace it, drop one, undo', async ({ page }) => {
@@ -67,9 +72,9 @@ test('WAV file: import, hear it, choose its part, replace it, drop one, undo', a
   await page.keyboard.press('ControlOrMeta+z');
   await expect(load).toHaveText('Vocal take');
 
-  await drop(page, '[data-sampler]', 'Drop.wav', wav(300));
+  await drop(page, '[data-sampler]', { 'Drop.wav': wav(300) });
   await expect(load).toHaveText('Drop');
-  await drop(page, '.lanes', 'Hit.wav', wav(500, 0.5));
+  await drop(page, '.lanes', { 'Hit.wav': wav(500, 0.5) });
   await expect(load).toHaveText('Hit');
   p = await project(page);
   expect(p.tracks).toHaveLength(5);
@@ -80,4 +85,28 @@ test('WAV file: import, hear it, choose its part, replace it, drop one, undo', a
   await page.reload();
   await expect(page.locator('.clip-wave')).toHaveCount(2);
   if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/sampler-2.png` });
+});
+
+test('drum pads: a WAV file on one, several by name, back to the kit', async ({ page }) => {
+  await start(page, 'Loop');
+  await page.getByTestId('clip-drums-1').click();
+  await page.getByRole('radio', { name: 'Devices' }).click();
+  const load = page.getByRole('button', { name: 'Load WAV file', exact: true });
+  await choose(page, () => load.click(), 'My kick.wav', wav(80));
+  await expect(load).toHaveText('My kick');
+  await expect.poll(async () => (await stats(page)).voices).toBeGreaterThan(0);
+  await drop(page, '.drum-pad[data-piece="clap"]', { 'Anything.wav': wav(700) });
+  await drop(page, '[data-kit]', {
+    'Snare.wav': wav(200),
+    'HH.wav': wav(900),
+    'Voice.wav': wav(9),
+  });
+  await expect(page.getByRole('alert')).toContainText('Voice.wav: its name does not say');
+  const pads = async () => Object.keys((await project(page)).devices.at(-1)!.pads ?? {}).sort();
+  expect(await pads()).toEqual(['clap', 'closedHat', 'kick', 'snare']);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/pads.png` });
+  await page.getByRole('button', { name: "Back to the kit's sound" }).click();
+  await expect(load).toHaveText('Load WAV…');
+  expect(await pads()).toEqual(['clap', 'closedHat', 'snare']);
+  expect((await project(page)).samples).toHaveLength(3);
 });

@@ -15,6 +15,9 @@ export type PlanSample = {
   data: Int16Array;
 };
 
+/** Recorded sounds of an instrument: the one of a sampler is `main`, those of drums by piece. */
+export type PlanSounds = Readonly<Record<string, PlanSample>>;
+
 export type PlanDevice = {
   id: string;
   type: string;
@@ -24,8 +27,7 @@ export type PlanDevice = {
   curves: Curves;
   /** parameters whose curves run by ratio (Hz, times) */
   logCurves: readonly string[];
-  /** the sound of a sampler */
-  sample?: PlanSample;
+  sounds?: PlanSounds;
 };
 export type PlanEvent = {
   /** clip and note: the same note after an edit keeps its key */

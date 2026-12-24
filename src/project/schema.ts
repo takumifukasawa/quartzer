@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { DRUM_PIECES } from './devices/drums.ts';
 import { beatRules } from './beat-rules.ts';
 import {
   DEVICE_TYPES,
@@ -99,6 +100,7 @@ export const zDeviceType = z.enum(DEVICE_TYPES as [DeviceType, ...DeviceType[]])
 export const zParamValues = z
   .record(z.string(), z.union([z.number(), z.string()]))
   .describe('Parameter id to value; see `devices` in the catalogue for ids, units and ranges');
+export const zDrumPiece = z.enum(DRUM_PIECES.map((p) => p.id));
 /** A device's place in the chain is its place in `devices` among the devices of its track. */
 export const zDevice = z.strictObject({
   id: zId,
@@ -107,6 +109,10 @@ export const zDevice = z.strictObject({
   enabled: z.boolean(),
   params: zParamValues,
   sampleId: zId.optional().describe('The sound of a sampler'),
+  pads: z
+    .partialRecord(zDrumPiece, zId)
+    .optional()
+    .describe('Recorded sounds that take the place of single sounds of a drum kit'),
 });
 export type Device = z.infer<typeof zDevice>;
 

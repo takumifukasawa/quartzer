@@ -16,6 +16,7 @@ import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index
 import { graphOf } from './device-curves.ts';
 import { DrumPads } from './DrumPads.tsx';
 import { DeviceGraph } from './DeviceGraph.tsx';
+import { PadSampleButton, PadWave } from './PadSample.tsx';
 import { SampleButton, SampleView } from './SampleView.tsx';
 import { SoundMenu } from './SoundMenu.tsx';
 
@@ -155,6 +156,7 @@ export function DevicePanel({ trackId }: { trackId: string }) {
           d.type === 'drums'
             ? def.groups.filter((_, i) => DRUM_PIECES[i]?.id === piece)
             : def.groups;
+        const recorded = d.type === 'drums' && d.pads?.[piece] !== undefined;
         const move = (to: number) =>
           session.run('Move device', [{ op: 'device.move', deviceId: d.id, index: to }]);
         return (
@@ -164,6 +166,7 @@ export function DevicePanel({ trackId }: { trackId: string }) {
             data-off={!d.enabled || undefined}
             aria-label={def.label}
             data-testid={`device-${d.id}`}
+            data-kit={d.type === 'drums' ? d.id : undefined}
             data-sampler={d.type === 'sampler' ? d.id : undefined}
           >
             <header>
@@ -229,13 +232,17 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                   <div
                     key={g.label}
                     className="device-group"
+                    data-piece={d.type === 'drums' ? piece : undefined}
                     style={{ '--columns': columns } as React.CSSProperties}
                   >
                     <div className="device-group-head">
                       {g.label && <h4>{g.label}</h4>}
                       {g.params.filter(isChoice).map(cell)}
+                      {d.type === 'drums' && <PadSampleButton device={d} piece={piece} />}
                     </div>
-                    {graph === 'sample' ? (
+                    {recorded ? (
+                      <PadWave device={d} piece={piece} />
+                    ) : graph === 'sample' ? (
                       <SampleView device={d} />
                     ) : (
                       graph && <DeviceGraph device={d} graph={graph} />

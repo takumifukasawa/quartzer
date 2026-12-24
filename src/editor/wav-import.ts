@@ -3,11 +3,15 @@ import type { Command } from '../commands/batch.ts';
 import {
   importWavCommands,
   loadCommands,
+  padCommands,
   readWav,
   soundName,
   WavError,
   type WavFile,
 } from '../commands/wav-file.ts';
+import { pieceOfFile } from '../commands/pad-names.ts';
+import { DRUM_PIECES, type DrumPiece } from '../project/devices/drums.ts';
+import type { Problem } from '../project/problems.ts';
 import { secondsToTicks } from '../project/time.ts';
 import { type App, useApp } from './app.ts';
 import { snapTicks } from './timeline.ts';
@@ -31,19 +35,23 @@ function add({ session, view }: App, file: Chosen, label: string, to: (wav: WavF
 
 const choose = (app: App) => app.platform.openBytes('.wav,.wave,audio/wav,audio/x-wav');
 
-/** Another sound for a sampler; it is played once. */
-function load(app: App, deviceId: string, file: Chosen) {
+/** Another sound for a sampler, or for a pad of drums; it is played once. */
+function load(app: App, deviceId: string, file: Chosen, piece?: DrumPiece) {
   const id = `smp_${crypto.randomUUID()}`;
+  const name = soundName(file.name);
   const ok = add(app, file, 'Load WAV file', (wav) =>
-    loadCommands(wav, soundName(file.name), deviceId, id),
+    piece ? padCommands(wav, name, deviceId, piece, id) : loadCommands(wav, name, deviceId, id),
   );
   const device = app.session.current().devices.find((d) => d.id === deviceId);
-  if (ok && device && !app.player.get().playing)
-    void app.player.preview(device.trackId, Number(device.params.root), 110, 0.6);
+  const pitch = piece
+    ? DRUM_PIECES.find((p) => p.id === piece)?.pitches[0]
+    : Number(device?.params.root);
+  if (ok && device && pitch !== undefined && !app.player.get().playing)
+    void app.player.preview(device.trackId, pitch, 110, 0.6);
 }
-export async function loadWav(app: App, deviceId: string): Promise<void> {
+export async function loadWav(app: App, deviceId: string, piece?: DrumPiece): Promise<void> {
   const file = await choose(app);
-  if (file) load(app, deviceId, file);
+  if (file) load(app, deviceId, file, piece);
 }
 
 /** A track of its own for the file, with a clip as long as the sound. */
@@ -64,7 +72,37 @@ export async function importWav(app: App): Promise<void> {
   if (file) addTrack(app, file, app.view.get().cursor);
 }
 
-/** WAV files dropped on the window: on a sampler they become its sound, elsewhere a new track. */
+/** One file goes on the pad it was dropped on; several find their pads by their names. */
+function loadPads(app: App, deviceId: string, files: readonly Chosen[], under: string | undefined) {
+  const [only] = files;
+  const pad = DRUM_PIECES.find((p) => p.id === under)?.id;
+  if (files.length === 1 && only && pad) return load(app, deviceId, only, pad);
+  const commands: Command[] = [];
+  const taken = new Set<DrumPiece>();
+  const problems: Problem[] = [];
+  for (const file of files) {
+    const refuse = (message: string) =>
+      problems.push({ code: 'invalid-shape', message: `${file.name}: ${message}` });
+    const piece = pieceOfFile(file.name);
+    if (!piece) refuse('its name does not say which drum it is. Drop it on a pad');
+    else if (taken.has(piece)) refuse('another of these files is for the same pad');
+    else
+      try {
+        const id = `smp_${crypto.randomUUID()}`;
+        commands.push(
+          ...padCommands(readWav(file.bytes), soundName(file.name), deviceId, piece, id),
+        );
+        taken.add(piece);
+      } catch (e) {
+        if (!(e instanceof WavError)) throw e;
+        refuse(e.message);
+      }
+  }
+  if ((!commands.length || app.session.run('Load WAV files', commands)) && problems.length)
+    app.session.refuse(problems);
+}
+
+/** WAV files dropped on the window: on a sampler or drums they become its sounds, elsewhere a new track. */
 export function useWavDrop(): void {
   const app = useApp();
   useEffect(() => {
@@ -79,6 +117,8 @@ export function useWavDrop(): void {
       if (document.querySelector('dialog[open]')) return;
       const target = e.target instanceof Element ? e.target : null;
       const device = target?.closest<HTMLElement>('[data-sampler]')?.dataset.sampler;
+      const kit = target?.closest<HTMLElement>('[data-kit]')?.dataset.kit;
+      const pad = target?.closest<HTMLElement>('[data-piece]')?.dataset.piece;
       const lanes = document.querySelector('.lanes');
       const inArrange = lanes && target?.closest('.arrange-scroll');
       const v = app.view.get();
@@ -91,7 +131,8 @@ export function useWavDrop(): void {
         files.map(async (f) => ({ name: f.name, bytes: new Uint8Array(await f.arrayBuffer()) })),
       );
       const [first] = read;
-      if (device && first) load(app, device, first);
+      if (kit) loadPads(app, kit, read, pad);
+      else if (device && first) load(app, device, first);
       else for (const file of read) addTrack(app, file, at);
     };
     const onDrop = (e: DragEvent) => void drop(e);
