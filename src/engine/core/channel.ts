@@ -8,10 +8,15 @@ import type { Voice } from './synth.ts';
 /** the longest stretch rendered with one set of parameter values */
 export const BLOCK = 32;
 const SMOOTH = 0.13;
+/** keys of notes that are played by hand; the project does not know them */
+export const LIVE = 'live/';
+const byHand = (key: string) => key.startsWith(LIVE) || key.startsWith('preview/');
 
 export type Channel = {
   update: (track: PlanTrack) => void;
   start: (event: PlanEvent, gateFrames: number) => void;
+  /** ends the held note with this key */
+  release: (key: string) => void;
   /** renders the track and adds it to the output; `time` is the song time in seconds */
   mixInto: (
     l: Float32Array,
@@ -22,7 +27,7 @@ export type Channel = {
     audible: boolean,
     fit: Fit,
   ) => void;
-  /** every held note ends within `frames` (the loop end, a stop) */
+  /** every held note of the project ends within `frames` (the loop end, a stop) */
   gateAll: (frames: number) => void;
   voices: () => number;
   /** the highest level since the last call */
@@ -75,8 +80,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       return [{ id: d.id, read: reader(d), effect }];
     });
     const keys = new Set(next.events.map((e) => e.key));
-    for (const v of voices)
-      if (v.held() && !v.key.startsWith('preview/') && !keys.has(v.key)) v.cut();
+    for (const v of voices) if (v.held() && !byHand(v.key) && !keys.has(v.key)) v.cut();
   };
   update(first);
 
@@ -96,6 +100,9 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       if (!voice) return;
       if (voice.choke) for (const v of voices) if (v.choke === voice.choke) v.cut();
       voices.push(voice);
+    },
+    release: (key) => {
+      for (const v of voices) if (v.key === key) v.gate(0);
     },
     mixInto: (l, r, at, n, now, audible, fit) => {
       time = now;
@@ -132,7 +139,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       }
     },
     gateAll: (frames) => {
-      for (const v of voices) v.gate(frames);
+      for (const v of voices) if (!v.key.startsWith(LIVE)) v.gate(frames);
     },
     voices: () => voices.length,
     takePeak: () => {

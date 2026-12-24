@@ -28,6 +28,12 @@ class EngineProcessor extends AudioWorkletProcessor {
         case 'stop':
           this.#id = data.id;
           return this.#engine.stop();
+        case 'click':
+          return this.#engine.setClick(data.on);
+        case 'noteOn':
+          return this.#engine.noteOn(data.trackId, data.pitch, data.velocity);
+        case 'noteOff':
+          return this.#engine.noteOff(data.trackId, data.pitch);
         case 'preview':
           return this.#engine.preview(data.trackId, data.pitch, data.velocity, data.seconds);
       }

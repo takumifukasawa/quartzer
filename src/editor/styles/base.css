@@ -23,6 +23,7 @@
   --q-mute: #e8b64c;
   --q-level-high: #e8b64c;
   --q-level-over: #f04438;
+  --q-record: #f04438;
   /* text on ivory */
   --q-ink: #11110f;
   /* text on a track colour */
@@ -219,6 +220,25 @@ small[data-tone='error'] {
 .vn .transport-keys .play[aria-pressed='true'] {
   background: var(--vn-text);
   color: var(--q-ink);
+}
+.vn .transport-keys .record {
+  color: var(--q-record);
+}
+.vn .transport-keys .record[aria-pressed='true'] {
+  background: var(--q-record);
+  color: #fff;
+}
+@media (max-width: 1400px) {
+  .vn .transport-keys .vn-btn,
+  .vn .transport-keys .toggle .vn-toggle-button {
+    width: 25px;
+  }
+  .topbar {
+    gap: var(--vn-gap-control);
+  }
+  .vn .project-name {
+    width: 120px;
+  }
 }
 .position {
   display: flex;

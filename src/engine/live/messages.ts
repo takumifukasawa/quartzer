@@ -8,6 +8,9 @@ export type ToEngine =
   | { type: 'play'; id: number; options: PlayOptions }
   | { type: 'range'; range: PlayRange }
   | { type: 'stop'; id: number }
+  | { type: 'click'; on: boolean }
+  | { type: 'noteOn'; trackId: string; pitch: number; velocity: number }
+  | { type: 'noteOff'; trackId: string; pitch: number }
   | { type: 'preview'; trackId: string; pitch: number; velocity: number; seconds: number };
 
 /** `at` is the context time of the status; `id` the last play or stop it has seen */

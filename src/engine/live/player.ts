@@ -18,6 +18,10 @@ export type Player = {
   stop: () => void;
   setRange: (range: PlayRange) => void;
   preview: (trackId: string, pitch: number, velocity: number, seconds?: number) => Promise<void>;
+  setClick: (on: boolean) => void;
+  /** a note played by hand, until `noteOff` */
+  noteOn: (trackId: string, pitch: number, velocity: number) => Promise<void>;
+  noteOff: (trackId: string, pitch: number) => Promise<void>;
   /** plays finished audio (a candidate) instead of the project */
   playBuffer: (
     left: Float32Array<ArrayBuffer>,
@@ -27,6 +31,9 @@ export type Player = {
   ) => Promise<void>;
   /** what is heard now, seconds; null when stopped */
   position: () => number | null;
+  /** the same some seconds `ago`; before the start position during a count-in */
+  songTime: (ago?: number) => number | null;
+  countingIn: () => boolean;
   /** highest levels since the last call, linear */
   takeLevels: () => Levels;
   stats: () => { voices: number; started: number };
@@ -44,6 +51,7 @@ export function createPlayer(): Player {
   let loop: PlayOptions['loop'];
   let source: { node: AudioBufferSourceNode; gain: GainNode } | null = null;
   let id = 0;
+  let click = false;
   let levels: Levels = { tracks: {}, master: 0 };
   let state: PlayerState = { audio: 'idle', playing: false, error: null };
   const listeners = new Set<() => void>();
@@ -81,6 +89,7 @@ export function createPlayer(): Player {
       made.connect(context.destination);
       node = made;
       if (plan) send({ type: 'plan', plan });
+      send({ type: 'click', on: click });
       setState({ audio: 'ready' });
       return made;
     } catch (e) {
@@ -93,6 +102,26 @@ export function createPlayer(): Player {
     starting ??= start();
     await starting;
     if (context?.state !== 'running') await context?.resume();
+  };
+
+  const songTime = (ago = 0) => {
+    if (!context || !status?.playing || !state.playing || status.id !== id) return null;
+    const heard = context.currentTime - (context.outputLatency || 0) - ago;
+    const time = status.time + (heard - status.at);
+    if (!loop) return time;
+    if (time >= loop.end && status.time <= loop.end)
+      return loop.start + ((time - loop.start) % (loop.end - loop.start));
+    return time;
+  };
+  /** Sends once there is sound. Messages keep their order, so a note off comes after its on. */
+  const sendReady = async (message: ToEngine) => {
+    try {
+      await ready();
+    } catch {
+      // `state.error` has the reason
+      return;
+    }
+    send(message);
   };
 
   const stopSource = () => {
@@ -134,14 +163,14 @@ export function createPlayer(): Player {
       loop = range.loop;
       send({ type: 'range', range });
     },
-    preview: async (trackId, pitch, velocity, seconds = 0.25) => {
-      try {
-        await ready();
-      } catch {
-        return;
-      }
-      send({ type: 'preview', trackId, pitch, velocity, seconds });
+    preview: (trackId, pitch, velocity, seconds = 0.25) =>
+      sendReady({ type: 'preview', trackId, pitch, velocity, seconds }),
+    setClick: (on) => {
+      click = on;
+      send({ type: 'click', on });
     },
+    noteOn: (trackId, pitch, velocity) => sendReady({ type: 'noteOn', trackId, pitch, velocity }),
+    noteOff: (trackId, pitch) => sendReady({ type: 'noteOff', trackId, pitch }),
     playBuffer: async (left, right, sampleRate, gain) => {
       const request = ++id;
       try {
@@ -167,15 +196,11 @@ export function createPlayer(): Player {
       source = { node: player, gain: level };
     },
     position: () => {
-      if (!context || !status?.playing || !state.playing || status.id !== id) return null;
-      const heard = context.currentTime - (context.outputLatency || 0);
-      const time = status.time + (heard - status.at);
-      if (!loop) return Math.max(0, time);
-      const length = loop.end - loop.start;
-      if (time >= loop.end && status.time <= loop.end)
-        return loop.start + ((time - loop.start) % length);
-      return Math.max(0, time);
+      const time = songTime();
+      return time === null ? null : Math.max(0, time);
     },
+    songTime,
+    countingIn: () => status?.id === id && status.countingIn,
     takeLevels: () => {
       const out = levels;
       levels = { tracks: {}, master: 0 };

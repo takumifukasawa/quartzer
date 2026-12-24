@@ -1,5 +1,6 @@
 import { dbToGain } from '../dsp/math.ts';
-import { BLOCK, type Channel, createChannel } from './channel.ts';
+import { BLOCK, type Channel, createChannel, LIVE } from './channel.ts';
+import { createMetronome, framesPerBeat } from './metronome.ts';
 import type { Plan, PlanEvent, PlanTrack } from './plan.ts';
 
 export type PlayOptions = {
@@ -12,12 +13,15 @@ export type PlayOptions = {
   trackIds?: readonly string[] | undefined;
   /** only the notes of this clip */
   clipId?: string | undefined;
+  /** beats that tick before the song moves on from `from` */
+  countIn?: number | undefined;
 };
 export type PlayRange = Pick<PlayOptions, 'loop' | 'end'>;
 export type EngineStatus = {
   playing: boolean;
-  /** song position, seconds */
+  /** song position, seconds; before `from` during a count-in */
   time: number;
+  countingIn: boolean;
   voices: number;
   /** notes started since the engine was created */
   started: number;
@@ -32,6 +36,11 @@ export type Engine = {
   /** another loop or end while playing */
   setRange: (range: PlayRange) => void;
   stop: () => void;
+  /** ticks on the beats while the project plays */
+  setClick: (on: boolean) => void;
+  /** a note played by hand: it sounds until `noteOff` */
+  noteOn: (trackId: string, pitch: number, velocity: number) => void;
+  noteOff: (trackId: string, pitch: number) => void;
   /** one note through a track's devices, also while stopped */
   preview: (trackId: string, pitch: number, velocity: number, seconds: number) => void;
   /** writes `n` samples from `at` */
@@ -45,6 +54,8 @@ type Transport = {
   end: number;
   trackIds: ReadonlySet<string> | null;
   clipId: string | null;
+  /** frames of the count-in that are still to come */
+  lead: number;
 };
 
 const FADE_SECONDS = 0.01;
@@ -64,6 +75,8 @@ export function createEngine(sampleRate: number): Engine {
   let masterPeak = 0;
   let master = NaN;
   let quietFrames = Infinity;
+  let click = false;
+  const metronome = createMetronome(sampleRate);
   /** a stop or a jump: the sound fades out, then everything restarts clean */
   let fade: { left: number; then: PlayOptions | null } | null = null;
   const fadeFrames = Math.round(FADE_SECONDS * sampleRate);
@@ -110,6 +123,7 @@ export function createEngine(sampleRate: number): Engine {
       end: o.end === undefined ? Infinity : toFrame(o.end),
       trackIds: o.trackIds ? new Set(o.trackIds) : null,
       clipId: o.clipId ?? null,
+      lead: Math.round((o.countIn ?? 0) * framesPerBeat(plan.bpm, sampleRate)),
     };
     frame = toFrame(o.from);
     buildTimeline();
@@ -117,6 +131,7 @@ export function createEngine(sampleRate: number): Engine {
   const reset = () => {
     channels = new Map(plan.tracks.map((t) => [t.id, createChannel(sampleRate, t)]));
     master = NaN;
+    metronome.reset();
   };
   /** nothing sounds, not even an echo: a restart needs no fade */
   const silent = () => !transport && quietFrames > sampleRate * 0.05;
@@ -167,6 +182,7 @@ export function createEngine(sampleRate: number): Engine {
       if (transport && p.bpm !== plan.bpm) {
         const ratio = plan.bpm / p.bpm;
         frame = Math.round(frame * ratio);
+        transport.lead = Math.round(transport.lead * ratio);
         if (transport.loop)
           transport.loop = {
             start: Math.round(transport.loop.start * ratio),
@@ -198,6 +214,14 @@ export function createEngine(sampleRate: number): Engine {
     stop: () => {
       fade = { left: fade?.left ?? fadeFrames, then: null };
     },
+    setClick: (on) => {
+      click = on;
+    },
+    noteOn: (trackId, pitch, velocity) => {
+      const event = { clipId: '', start: 0, duration: 0, pitch, velocity, noiseSeed: pitch + 1 };
+      channels.get(trackId)?.start({ ...event, key: `${LIVE}${pitch}` }, Infinity);
+    },
+    noteOff: (trackId, pitch) => channels.get(trackId)?.release(`${LIVE}${pitch}`),
     preview: (trackId, pitch, velocity, seconds) => {
       const key = `preview/${trackId}/${pitch}`;
       const event = {
@@ -218,7 +242,10 @@ export function createEngine(sampleRate: number): Engine {
       while (done < n) {
         let size = Math.min(BLOCK, n - done);
         if (fade) size = Math.min(size, fade.left);
-        if (transport && !fade) {
+        // a frame before the start of the song or loop while it counts in
+        const lead = transport && !fade ? transport.lead : 0;
+        if (transport && !fade && lead > 0) size = Math.min(size, lead);
+        else if (transport && !fade) {
           const loop = transport.loop;
           if (loop && frame === loop.end) {
             frame = loop.start;
@@ -236,8 +263,12 @@ export function createEngine(sampleRate: number): Engine {
               for (const c of channels.values()) c.gateAll(loop.end - frame);
           }
         }
+        if (transport && !fade && !transport.clipId && (click || lead > 0))
+          size = Math.min(size, metronome.at(frame - lead, plan.bpm));
         renderBlock(l, r, at + done, size);
-        if (transport) frame += size;
+        metronome.mixInto(l, r, at + done, size);
+        if (transport && lead > 0) transport.lead -= size;
+        else if (transport) frame += size;
         done += size;
         if (fade) {
           fade.left -= size;
@@ -262,7 +293,8 @@ export function createEngine(sampleRate: number): Engine {
       masterPeak = 0;
       return {
         playing: transport !== null && !(fade && !fade.then),
-        time: frame / sampleRate,
+        countingIn: transport !== null && transport.lead > 0,
+        time: (frame - (transport?.lead ?? 0)) / sampleRate,
         voices,
         started,
         trackPeaks,

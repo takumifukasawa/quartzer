@@ -8,6 +8,13 @@ export type ViewState = {
   tab: BottomTab;
   /** one click in the piano roll adds a note */
   draw: boolean;
+  /** ticks on the beats while the project plays */
+  click: boolean;
+  countIn: boolean;
+  /** the letter keys play notes */
+  keys: boolean;
+  /** how close to the grid Quantize moves, 0..1 */
+  quantize: number;
   /** how times are written and gridded; the project does not change */
   time: 'bars' | 'seconds';
   /** grid in ticks (bars) or seconds; 0 is off */
@@ -48,6 +55,10 @@ export const INITIAL_VIEW: ViewState = {
   noteIds: [],
   tab: 'devices',
   draw: false,
+  click: false,
+  countIn: true,
+  keys: false,
+  quantize: 1,
   time: 'bars',
   snapTicks: 240,
   snapSeconds: 0.01,

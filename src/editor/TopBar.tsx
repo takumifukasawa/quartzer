@@ -14,6 +14,7 @@ import {
 } from './kit/index.tsx';
 import { FileStatus } from './FileStatus.tsx';
 import { Meter } from './Meters.tsx';
+import { PlayAlong, RecordButton } from './record/RecordControls.tsx';
 import { useValue } from './store/view.ts';
 
 function ProjectName() {
@@ -185,6 +186,7 @@ export function TopBar() {
           >
             {Icons.stop}
           </Button>
+          <RecordButton />
           <Toggle
             label="Loop"
             value={project.loop.enabled}
@@ -192,6 +194,7 @@ export function TopBar() {
           >
             {Icons.loop}
           </Toggle>
+          <PlayAlong />
         </div>
         <TimeSwitch />
         {audio === 'failed' && (
