@@ -23,7 +23,7 @@ export function VariationSection({
   const [match, setMatch] = useState(true);
   const [heard, setHeard] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const { files, error: renderError } = useCandidates(project, clip, g);
+  const { files, error: renderError, stale } = useCandidates(project, clip, g);
   const candidates = variationCandidates(project, g);
   const gains = files && match ? matchedGains(files) : null;
 
@@ -141,7 +141,7 @@ export function VariationSection({
                     type="button"
                     className="candidate-play"
                     aria-label={`Play candidate ${n}`}
-                    disabled={!file}
+                    disabled={!file || stale}
                     onClick={() => play(c.index)}
                   >
                     <b>{n}</b>
@@ -203,7 +203,11 @@ export function VariationSection({
               Match loudness
             </Checkbox>
             <span className="spacer" />
-            <Button disabled={!files} onClick={exportAll} tip="Save the four candidates as WAV">
+            <Button
+              disabled={!files || stale}
+              onClick={exportAll}
+              tip="Save the four candidates as WAV"
+            >
               Export 4
             </Button>
           </div>

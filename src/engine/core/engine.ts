@@ -23,6 +23,8 @@ export type EngineStatus = {
   /** song position, seconds; before `from` during a count-in */
   time: number;
   countingIn: boolean;
+  /** the loop has come round at least once: before its start means near its end */
+  looped: boolean;
   voices: number;
   /** notes started since the engine was created */
   started: number;
@@ -57,6 +59,7 @@ type Transport = {
   clipId: string | null;
   /** frames of the count-in that are still to come */
   lead: number;
+  looped: boolean;
 };
 
 const FADE_SECONDS = 0.01;
@@ -125,6 +128,7 @@ export function createEngine(sampleRate: number): Engine {
       trackIds: o.trackIds ? new Set(o.trackIds) : null,
       clipId: o.clipId ?? null,
       lead: Math.round((o.countIn ?? 0) * framesPerBeat(plan.bpm, sampleRate)),
+      looped: false,
     };
     frame = toFrame(o.from);
     buildTimeline();
@@ -180,6 +184,21 @@ export function createEngine(sampleRate: number): Engine {
       started += 1;
       next += 1;
     }
+  };
+
+  const position = (): Pick<EngineStatus, 'playing' | 'countingIn' | 'looped' | 'time'> => {
+    // while the old sound fades out, what was asked for last already counts
+    if (fade?.then) {
+      const { from, countIn = 0 } = fade.then;
+      const time = from - (countIn * framesPerBeat(plan.bpm, sampleRate)) / sampleRate;
+      return { playing: true, countingIn: countIn > 0, looped: false, time };
+    }
+    return {
+      playing: transport !== null && !fade,
+      countingIn: transport !== null && transport.lead > 0,
+      looped: transport?.looped ?? false,
+      time: (frame - (transport?.lead ?? 0)) / sampleRate,
+    };
   };
 
   return {
@@ -255,6 +274,7 @@ export function createEngine(sampleRate: number): Engine {
           const loop = transport.loop;
           if (loop && frame === loop.end) {
             frame = loop.start;
+            transport.looped = true;
             seekTimeline();
           }
           const looping = loop !== null && frame < loop.end;
@@ -298,9 +318,7 @@ export function createEngine(sampleRate: number): Engine {
       const peak = masterPeak;
       masterPeak = 0;
       return {
-        playing: transport !== null && !(fade && !fade.then),
-        countingIn: transport !== null && transport.lead > 0,
-        time: (frame - (transport?.lead ?? 0)) / sampleRate,
+        ...position(),
         voices,
         started,
         trackPeaks,

@@ -9,10 +9,7 @@ export function connectDesktop(app: App, bridge: DesktopBridge): void {
     else if (item === 'save-as') void app.saveAs();
     else app.view.set({ dialog: item });
   });
-  bridge.onClosing(async () => {
-    await app.autosave.flush();
-    return app.autosave.get().status === 'saved';
-  });
+  bridge.onClosing(app.keep);
   // the person may come from the program that changed the file: look at once
   window.addEventListener('focus', () => void app.file?.check());
 }

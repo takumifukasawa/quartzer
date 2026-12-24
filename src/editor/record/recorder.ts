@@ -17,6 +17,7 @@ type Take = {
   pressed: number;
 };
 export type RecorderState = { recording: boolean };
+const idle: RecorderState = { recording: false };
 export type Recorder = {
   store: Pick<Store<RecorderState>, 'get' | 'subscribe'>;
   /** from here on the notes of the track are kept; `from` in ticks */
@@ -24,8 +25,10 @@ export type Recorder = {
   /** `at` is the time of the key press, ms as in `performance.now()` */
   noteOn: (trackId: string, pitch: number, velocity: number, at: number) => void;
   noteOff: (trackId: string, pitch: number, at: number) => void;
-  /** keeps what was played as one undo step; call it before the sound stops */
-  finish: () => void;
+  /** the track that is recorded, or null */
+  track: () => string | null;
+  /** keeps what was played as one undo step, if anything; call it before the sound stops */
+  finish: () => boolean;
 };
 
 /** a note this much before the start was meant for it; earlier ones are practice */
@@ -122,7 +125,7 @@ export function createRecorder(
   view: Store<ViewState>,
   player: Pick<Player, 'songTime' | 'countingIn'>,
 ): Recorder {
-  const store = createStore<RecorderState>({ recording: false });
+  const store = createStore<RecorderState>(idle);
   let track = '';
   let from = 0;
   let takes: Take[] = [];
@@ -155,8 +158,15 @@ export function createRecorder(
     });
   };
 
+  // another edit confirmed meanwhile has dropped the draft: the notes stay to be heard
+  session.subscribe(() => {
+    if (!store.get().recording || session.get().draft) return;
+    if (takes.some((t) => t.end !== null)) session.preview(result().commands);
+  });
+
   return {
     store,
+    track: () => (store.get().recording ? track : null),
     start: (trackId, start) => {
       track = trackId;
       from = start;
@@ -189,12 +199,15 @@ export function createRecorder(
       session.preview(result().commands);
     },
     finish: () => {
-      if (!store.get().recording) return;
+      if (!store.get().recording) return false;
       const now = performance.now();
       for (const t of takes) if (t.end === null) release(t, now);
-      store.set({ recording: false });
+      store.set(idle);
       const { commands, clipId } = result();
-      if (!commands.length || !session.run('Record', commands)) return session.dropPreview();
+      if (!commands.length || !session.run('Record', commands)) {
+        session.dropPreview();
+        return false;
+      }
       const clip = session.current().clips.find((c) => c.id === clipId);
       const ids = new Set(takes.map((t) => t.id));
       view.set({
@@ -203,6 +216,7 @@ export function createRecorder(
         tab: 'notes',
         noteIds: clip?.notes.filter((n) => ids.has(n.id)).map((n) => n.id) ?? [],
       });
+      return true;
     },
   };
 }

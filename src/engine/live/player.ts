@@ -111,6 +111,8 @@ export function createPlayer(): Player {
     if (!loop) return time;
     if (time >= loop.end && status.time <= loop.end)
       return loop.start + ((time - loop.start) % (loop.end - loop.start));
+    // the engine is back at the start while the end is still on its way to the ear
+    if (status.looped && time < loop.start) return time + loop.end - loop.start;
     return time;
   };
   /** Sends once there is sound. Messages keep their order, so a note off comes after its on. */

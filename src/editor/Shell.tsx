@@ -7,6 +7,7 @@ import { Mixer } from './bottom/Mixer.tsx';
 import { PianoRoll } from './bottom/PianoRoll.tsx';
 import { EditsDialog } from './dialogs/EditsDialog.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
+import { LeaveUnsaved } from './dialogs/LeaveUnsaved.tsx';
 import { MidiDialog } from './dialogs/MidiDialog.tsx';
 import { ProblemList } from './dialogs/ProblemList.tsx';
 import { FileConflict } from './dialogs/FileConflict.tsx';
@@ -104,6 +105,7 @@ export function Shell({ first }: { first: boolean }) {
     if (app.file) return;
     // the last change may still wait for its save
     const leave = (e: BeforeUnloadEvent) => {
+      app.recorder.finish();
       if (app.autosave.get().status === 'saved') return;
       void app.autosave.flush();
       e.preventDefault();
@@ -125,6 +127,7 @@ export function Shell({ first }: { first: boolean }) {
       </div>
       <Refused />
       <StorageConflict />
+      <LeaveUnsaved />
       {app.file && <FileConflict link={app.file} />}
       {dialog === 'start' && <StartDialog first={needsProject} />}
       {dialog === 'open' && <OpenDialog first={needsProject} />}

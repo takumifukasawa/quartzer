@@ -28,7 +28,12 @@ export async function renderWith(
   return file;
 }
 
-export type RenderedSet = { files: RenderedFile[] | null; error: string | null };
+export type RenderedSet = {
+  files: RenderedFile[] | null;
+  error: string | null;
+  /** something has changed since these were rendered */
+  stale: boolean;
+};
 
 /** Renders the candidates again a moment after anything they depend on has changed. */
 export function useCandidates(
@@ -37,7 +42,11 @@ export function useCandidates(
   generator: VariationGenerator,
 ): RenderedSet {
   const app = useApp();
-  const [result, setResult] = useState<RenderedSet>({ files: null, error: null });
+  const [result, setResult] = useState<Omit<RenderedSet, 'stale'> & { key: string }>({
+    files: null,
+    error: null,
+    key: '',
+  });
   const latest = useRef({ project, clip, generator });
   useEffect(() => {
     latest.current = { project, clip, generator };
@@ -60,7 +69,8 @@ export function useCandidates(
     let live = true;
     const timer = setTimeout(async () => {
       const now = latest.current;
-      if (!now.clip || !now.generator.items.length) return setResult({ files: null, error: null });
+      if (!now.clip || !now.generator.items.length)
+        return setResult({ files: null, error: null, key });
       const { clip: target } = now;
       try {
         const files = await Promise.all(
@@ -68,9 +78,10 @@ export function useCandidates(
             renderWith(app, now.project, target, c.values),
           ),
         );
-        if (live) setResult({ files, error: null });
+        if (live) setResult({ files, error: null, key });
       } catch (e) {
-        if (live) setResult({ files: null, error: e instanceof Error ? e.message : String(e) });
+        if (live)
+          setResult({ files: null, error: e instanceof Error ? e.message : String(e), key });
       }
     }, 200);
     return () => {
@@ -78,7 +89,7 @@ export function useCandidates(
       clearTimeout(timer);
     };
   }, [app, key]);
-  return result;
+  return { files: result.files, error: result.error, stale: result.key !== key };
 }
 
 /**

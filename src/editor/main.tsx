@@ -14,7 +14,6 @@ import { createProject } from '../commands/templates.ts';
 import { createSyncSource } from '../engine/sync.ts';
 import { createBrowserPlatform } from '../platform/browser.ts';
 import { createDesktopPlatform } from '../platform/desktop.ts';
-import { parseProject } from '../project/validate.ts';
 import { AppContext, createApp } from './app.ts';
 import { connectDesktop } from './desktop.ts';
 import { installTheme } from './kit/theme.ts';
@@ -32,10 +31,7 @@ if (bridge) connectDesktop(app, bridge);
 async function restore(): Promise<boolean> {
   try {
     const stored = await app.platform.loadLast();
-    const checked = stored && parseProject(JSON.stringify(stored.project));
-    if (!checked?.ok) return false;
-    await app.open(checked.value, 'storage');
-    return true;
+    return stored !== null && !(await app.openStored(stored.project.id)).length;
   } catch {
     return false;
   }

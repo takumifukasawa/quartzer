@@ -112,8 +112,8 @@ export function useShortcuts(): void {
       const mod = e.metaKey || e.ctrlKey;
       const key = e.key.toLowerCase();
       const { session, view } = app;
-      if (mod && key === 'z') (e.shiftKey ? session.redo : session.undo)();
-      else if (mod && key === 'y') session.redo();
+      if (mod && key === 'z') (e.shiftKey ? app.redo : app.undo)();
+      else if (mod && key === 'y') app.redo();
       else if (mod && key === 's') void (e.shiftKey ? app.saveAs() : app.save());
       else if (mod && key === 'd') duplicate(app);
       else if (mod && 'cxv'.includes(key)) {

@@ -142,7 +142,7 @@ export function TopBar() {
           label={undo ? `Undo ${undo} (⌘Z)` : 'Nothing to undo'}
           variant="ghost"
           disabled={!undo}
-          onClick={session.undo}
+          onClick={app.undo}
           data-testid="undo"
         >
           {Icons.undo}
@@ -151,7 +151,7 @@ export function TopBar() {
           label={redo ? `Redo ${redo} (⇧⌘Z)` : 'Nothing to redo'}
           variant="ghost"
           disabled={!redo}
-          onClick={session.redo}
+          onClick={app.redo}
           data-testid="redo"
         >
           {Icons.redo}

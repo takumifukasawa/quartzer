@@ -39,7 +39,11 @@ export function useComputerKeys(): void {
       const pitch = (drums ? 36 : 60) + 12 * octave + (semitone as number);
       live.press(SOURCE + e.code, pitch, VELOCITY, e.timeStamp);
     };
-    const up = (e: KeyboardEvent) => live.release(SOURCE + e.code, e.timeStamp);
+    const up = (e: KeyboardEvent) => {
+      // macOS reports no release of a letter while Cmd is down
+      if (e.key === 'Meta') live.releaseAll(SOURCE);
+      else live.release(SOURCE + e.code, e.timeStamp);
+    };
     // the release of a key is not seen by a window that lost the focus
     const blur = () => live.releaseAll(SOURCE);
     window.addEventListener('keydown', down, true);
