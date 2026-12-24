@@ -1,6 +1,7 @@
 import type { Command } from '../../commands/batch.ts';
 import { clipGenerators } from '../../procedural/resolve.ts';
 import {
+  type BeatGenerator,
   type Clip,
   type HumanizeGenerator,
   type PatternGenerator,
@@ -19,6 +20,7 @@ import {
   Switch,
 } from '../kit/index.tsx';
 import { TICK_SNAPS } from '../timeline.ts';
+import { BeatStyleRow } from './BeatStyle.tsx';
 import { SeedRow } from './SeedRow.tsx';
 
 type Rule = { key: string; label: string; spec: NumberSpec; factor?: number; tip: string };
@@ -45,6 +47,35 @@ const PATTERN: readonly Rule[] = [
   { key: 'velocityMin', label: 'Vel min', spec: whole(1, 127), tip: 'Softest note' },
   { key: 'velocityMax', label: 'Vel max', spec: whole(1, 127), tip: 'Loudest note' },
 ];
+const BEAT: readonly Rule[] = [
+  {
+    key: 'density',
+    label: 'Density',
+    spec: percent(100),
+    factor: 100,
+    tip: 'More or fewer notes around the ones that make the style',
+  },
+  {
+    key: 'change',
+    label: 'Change',
+    spec: percent(100),
+    factor: 100,
+    tip: 'How far each bar differs from the first. 0 repeats it',
+  },
+  {
+    key: 'fillEvery',
+    label: 'Fill',
+    spec: whole(0, 16, 'bars'),
+    tip: 'A fill at the end of every n-th bar, 0 is off',
+  },
+  {
+    key: 'swing',
+    label: 'Swing',
+    spec: percent(75),
+    factor: 100,
+    tip: 'Delay of every second 16th',
+  },
+];
 const HUMANIZE: readonly Rule[] = [
   { key: 'velocity', label: 'Velocity', spec: whole(0, 64, '±'), tip: 'Random velocity' },
   { key: 'timing', label: 'Timing', spec: whole(0, 120, '± ticks'), tip: 'Random timing' },
@@ -64,7 +95,9 @@ const HUMANIZE: readonly Rule[] = [
   },
 ];
 
-function Rows({ g, rules }: { g: PatternGenerator | HumanizeGenerator; rules: readonly Rule[] }) {
+type ClipRule = PatternGenerator | BeatGenerator | HumanizeGenerator;
+
+function Rows({ g, rules }: { g: ClipRule; rules: readonly Rule[] }) {
   return rules.map((r) => {
     const factor = r.factor ?? 1;
     const value = (g as unknown as Record<string, number>)[r.key] ?? 0;
@@ -95,7 +128,7 @@ function Rows({ g, rules }: { g: PatternGenerator | HumanizeGenerator; rules: re
   });
 }
 
-function Head({ g, title }: { g: PatternGenerator | HumanizeGenerator; title: string }) {
+function Head({ g, title }: { g: ClipRule; title: string }) {
   const { session } = useApp();
   return (
     <div className="section-head">
@@ -127,7 +160,8 @@ function Head({ g, title }: { g: PatternGenerator | HumanizeGenerator; title: st
 export function ClipRules({ clip }: { clip: Clip }) {
   const { session } = useApp();
   const project = useProject();
-  const { pattern, humanize } = clipGenerators(project, clip.id);
+  const drums = project.devices.some((d) => d.trackId === clip.trackId && d.type === 'drums');
+  const { pattern, beat, humanize } = clipGenerators(project, clip.id);
   const set = (label: string, values: object) =>
     pattern &&
     session.run(label, [{ op: 'generator.update', generatorId: pattern.id, ...values } as Command]);
@@ -170,6 +204,14 @@ export function ClipRules({ clip }: { clip: Clip }) {
           <Rows g={pattern} rules={PATTERN} />
         </section>
       )}
+      {beat && (
+        <section className="section" aria-label="Beat" data-testid="beat">
+          <Head g={beat} title="Beat" />
+          <SeedRow seed={beat.seed} generatorId={beat.id} label="Beat" />
+          <BeatStyleRow g={beat} />
+          <Rows g={beat} rules={BEAT} />
+        </section>
+      )}
       {humanize && (
         <section className="section" aria-label="Humanize" data-testid="humanize">
           <Head g={humanize} title="Humanize" />
@@ -178,7 +220,17 @@ export function ClipRules({ clip }: { clip: Clip }) {
         </section>
       )}
       <section className="section row" aria-label="Clip rules">
-        {!pattern && (
+        {drums && !beat && (
+          <Button
+            tip="Write a drum rhythm in a style, with a seed"
+            onClick={() =>
+              session.run('Add beat', [{ op: 'beat.add', clipId: clip.id, seed: randomSeed() }])
+            }
+          >
+            Add beat
+          </Button>
+        )}
+        {!drums && !pattern && (
           <Button
             tip="Write notes from a scale, with a seed"
             onClick={() =>
@@ -202,7 +254,7 @@ export function ClipRules({ clip }: { clip: Clip }) {
             Add humanize
           </Button>
         )}
-        {(pattern || humanize) && (
+        {(pattern || beat || humanize) && (
           <Button
             tip="Turn the result into plain notes. Undo brings the rules back"
             onClick={() => session.run('Bake', [{ op: 'clip.bake', clipId: clip.id }])}

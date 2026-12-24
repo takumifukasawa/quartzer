@@ -1,6 +1,8 @@
 import type { Command } from '../commands/batch.ts';
 import { type ClipGenerators, clipGenerators, resolveClipNotes } from '../procedural/resolve.ts';
+import { beatRules } from '../project/beat-rules.ts';
 import {
+  type BeatGenerator,
   type Clip,
   type HumanizeGenerator,
   humanizeRules,
@@ -49,30 +51,35 @@ function placeNotes(held: Held & { kind: 'notes' }, clip: Clip, at: number): Omi
 const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]): Pick<T, K> =>
   Object.fromEntries(keys.map((k) => [k, from[k]])) as Pick<T, K>;
 const PATTERN_KEYS = Object.keys(patternRules) as (keyof typeof patternRules)[];
+const BEAT_KEYS = Object.keys(beatRules) as (keyof typeof beatRules)[];
 const HUMANIZE_KEYS = Object.keys(humanizeRules) as (keyof typeof humanizeRules)[];
 
 /** A clip as it was copied, with its rules; the original may be gone by now. */
 function clipCommands(
-  { clip, rules: { pattern, humanize } }: Held & { kind: 'clip' },
+  { clip, rules: { pattern, beat, humanize } }: Held & { kind: 'clip' },
   to: { id: string; trackId: string; start: number },
 ): Command[] {
   const { id: clipId } = to;
   const content = pick(clip, ['name', 'timeBase', 'duration', 'notes']);
   const commands: Command[] = [{ op: 'clip.add', ...content, ...to }];
   /** the fields every rule has, under a new id and with the random numbers of the original */
-  const common = (g: PatternGenerator | HumanizeGenerator) => ({
+  const common = (g: PatternGenerator | BeatGenerator | HumanizeGenerator) => ({
     id: `gen_${crypto.randomUUID()}`,
     clipId,
     seed: g.seed,
     stream: g.stream ?? g.id,
   });
-  const add = (g: PatternGenerator | HumanizeGenerator, command: Command & { id: string }) => {
+  const add = (
+    g: PatternGenerator | BeatGenerator | HumanizeGenerator,
+    command: Command & { id: string },
+  ) => {
     commands.push(command);
     if (!g.enabled)
       commands.push({ op: 'generator.update', generatorId: command.id, enabled: false });
   };
   if (pattern)
     add(pattern, { op: 'pattern.add', ...pick(pattern, PATTERN_KEYS), ...common(pattern) });
+  if (beat) add(beat, { op: 'beat.add', ...pick(beat, BEAT_KEYS), ...common(beat) });
   if (humanize)
     add(humanize, { op: 'humanize.add', ...pick(humanize, HUMANIZE_KEYS), ...common(humanize) });
   return commands;

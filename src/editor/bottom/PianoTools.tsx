@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { clipGenerators } from '../../procedural/resolve.ts';
+import { isBeatNote } from '../../procedural/beat.ts';
 import { patternStepOf } from '../../procedural/pattern.ts';
 import type { Clip, Note } from '../../project/schema.ts';
 import { TICKS_PER_BAR } from '../../project/time.ts';
@@ -26,7 +27,7 @@ export function PianoTools(p: {
   const chosen = notes.filter((n) => v.noteIds.includes(n.id));
   const velocity = chosen[0]?.velocity ?? 100;
   const allLocked = chosen.length > 0 && chosen.every((n) => n.locked);
-  const { pattern, humanize } = clipGenerators(project, clip.id);
+  const { pattern, beat, humanize } = clipGenerators(project, clip.id);
   const rename = () => {
     const next = name?.trim().slice(0, 80);
     if (next && next !== clip.name)
@@ -117,7 +118,7 @@ export function PianoTools(p: {
       </label>
       <Toggle
         label={
-          pattern || humanize
+          pattern || beat || humanize
             ? allLocked
               ? 'Give the selected notes back to the rules'
               : 'Lock the selected notes against the rules'
@@ -128,7 +129,12 @@ export function PianoTools(p: {
         onChange={(locked) =>
           session.run(
             locked ? 'Lock notes' : 'Unlock notes',
-            lockNotes(clip, chosen, locked, (id) => !!pattern && patternStepOf(id) !== null),
+            lockNotes(
+              clip,
+              chosen,
+              locked,
+              (id) => (!!pattern && patternStepOf(id) !== null) || (!!beat && isBeatNote(id)),
+            ),
           )
         }
       >

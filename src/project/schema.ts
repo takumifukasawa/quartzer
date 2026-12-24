@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { beatRules } from './beat-rules.ts';
 import {
   DEVICE_TYPES,
   MASTER_GAIN,
@@ -229,7 +230,19 @@ export const zHumanize = z.strictObject({
 });
 export type HumanizeGenerator = z.infer<typeof zHumanize>;
 
-export const zGenerator = z.discriminatedUnion('type', [zVariation, zPattern, zHumanize]);
+export const zBeat = z.strictObject({
+  id: zId,
+  type: z.literal('beat'),
+  algorithmVersion: z.literal(1),
+  clipId: zId,
+  enabled: z.boolean(),
+  seed: zSeed,
+  stream: zStream.optional(),
+  ...beatRules,
+});
+export type BeatGenerator = z.infer<typeof zBeat>;
+
+export const zGenerator = z.discriminatedUnion('type', [zVariation, zPattern, zHumanize, zBeat]);
 export type Generator = z.infer<typeof zGenerator>;
 export type GeneratorType = Generator['type'];
 
