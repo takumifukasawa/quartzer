@@ -48,13 +48,95 @@
 /* piano roll */
 .piano {
   display: grid;
-  grid-template-rows: 28px minmax(0, 1fr);
+  grid-template-rows: 28px 12px minmax(0, 1fr);
   min-height: 0;
 }
 .piano-scroll {
   position: relative;
   overflow: auto;
   background: var(--q-well);
+}
+/* the whole clip in small; the bar is the part in view */
+.piano-navigator {
+  background: var(--q-well-raised);
+}
+.piano-navigator > div {
+  position: relative;
+  height: 100%;
+  background: var(--q-well);
+}
+.piano-window {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  min-width: 18px;
+  background: var(--q-amount);
+  cursor: grab;
+  touch-action: none;
+}
+.piano-window i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 6px;
+  background: var(--vn-text-muted);
+  cursor: ew-resize;
+}
+.piano-window i[data-edge='end'] {
+  right: 0;
+  left: auto;
+}
+.piano-window:hover i {
+  background: var(--vn-text);
+}
+.piano-ruler {
+  position: sticky;
+  z-index: 7;
+  top: 0;
+  display: flex;
+  height: 20px;
+  background: var(--vn-panel);
+  font-family: var(--q-mono);
+  font-size: 10px;
+  line-height: 14px;
+  user-select: none;
+}
+.piano-cell {
+  position: sticky;
+  z-index: 1;
+  left: 0;
+  flex: none;
+  padding: 3px 5px;
+  background: var(--q-well-raised);
+  color: var(--vn-text-muted);
+  text-align: right;
+  white-space: nowrap;
+}
+.piano-ruler-labels {
+  position: relative;
+  flex: none;
+  overflow: hidden;
+  cursor: pointer;
+}
+.piano-ruler-labels span {
+  position: absolute;
+  top: 0;
+  height: 100%;
+  padding-left: 4px;
+  border-left: 1px solid var(--q-grid-major);
+  color: var(--vn-text-inert);
+  line-height: 20px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.piano-ruler-labels span[data-level='beat'] {
+  border-color: var(--vn-text-inert);
+  color: var(--vn-text-muted);
+}
+.piano-ruler-labels span[data-level='major'] {
+  border-color: var(--vn-text-muted);
+  color: var(--vn-text);
 }
 .piano-inner {
   display: flex;

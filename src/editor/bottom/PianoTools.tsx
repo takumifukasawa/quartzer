@@ -7,6 +7,7 @@ import { useApp, useProject, useView } from '../app.ts';
 import { Button, EditField, Icons, NumberField, Select, TextField, Toggle } from '../kit/index.tsx';
 import { SECOND_SNAPS, TICK_SNAPS } from '../timeline.ts';
 import { editNotes, lockNotes } from './note-edits.ts';
+import { PIANO_ZOOM } from './piano-zoom.ts';
 
 export function PianoTools(p: {
   clip: Clip;
@@ -151,11 +152,14 @@ export function PianoTools(p: {
           label="Clip zoom"
           typed={false}
           value={p.zoom}
-          spec={{ min: 1, max: 32, step: 0.1, snap: 1, precision: 1, scale: 'log', unit: '×' }}
+          spec={{ ...PIANO_ZOOM, step: 0.1, snap: 1, precision: 1, scale: 'log', unit: '×' }}
           onChange={p.onZoom}
-          tip="Zoom"
+          tip="Zoom (⌘ or ⌥ + wheel)"
         />
       </div>
+      <Button tip="Show the whole clip" onClick={() => p.onZoom(1)}>
+        Fit
+      </Button>
     </div>
   );
 }

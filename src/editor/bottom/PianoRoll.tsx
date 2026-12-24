@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { Command } from '../../commands/batch.ts';
 import { clipStartSeconds, resolveClipNotes } from '../../procedural/resolve.ts';
 import type { Clip, Note } from '../../project/schema.ts';
@@ -6,8 +6,11 @@ import { ticksToSeconds, TICKS_PER_SIXTEENTH } from '../../project/time.ts';
 import { useApp, useProject, useView } from '../app.ts';
 import { type DragMove, startDrag } from '../kit/drag.ts';
 import { Playhead } from '../Playhead.tsx';
-import { gridStyle, secondsGrid, snapClipTime, ticksGrid } from '../timeline.ts';
+import { snapClipTime } from '../timeline.ts';
 import { editNotes, isBlackKey, pitchName } from './note-edits.ts';
+import { pianoGrid, pianoGridStyle } from './piano-grid.ts';
+import { usePianoZoom } from './piano-zoom.ts';
+import { PianoNavigator, PianoRuler } from './PianoRuler.tsx';
 import { PianoTools } from './PianoTools.tsx';
 import { VelocityLane } from './VelocityLane.tsx';
 
@@ -23,10 +26,8 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const { session, view, player } = useApp();
   const project = useProject();
   const v = useView((x) => x);
-  const [zoom, setZoom] = useState(1);
   const [draw, setDraw] = useState(false);
   const [box, setBox] = useState<Box | null>(null);
-  const [viewport, setViewport] = useState(800);
   const scroller = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const clicked = useRef({ id: '', at: 0 });
@@ -35,18 +36,11 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const selected = useMemo(() => new Set(v.noteIds), [v.noteIds]);
   const { bpm } = project.tempo;
   const seconds = clip.timeBase === 'seconds';
-  const scale = (Math.max(200, viewport - KEYS - 16) * zoom) / clip.duration;
+  const zoom = usePianoZoom(scroller, clip.duration, KEYS);
+  const { scale } = zoom;
   const width = clip.duration * scale;
-  const grid = seconds ? secondsGrid(scale) : ticksGrid(scale);
+  const grid = pianoGrid(clip.timeBase, scale, seconds ? v.snapSeconds : v.snapTicks);
   const shortest = seconds ? 0.001 : 10;
-
-  useEffect(() => {
-    const el = scroller.current;
-    if (!el) return;
-    const observer = new ResizeObserver(() => setViewport(el.clientWidth));
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
 
   // open on the notes, or around C4 in an empty clip
   const [first] = useState(notes);
@@ -55,7 +49,7 @@ export function PianoRoll({ clip }: { clip: Clip }) {
     if (!el) return;
     const pitches = first.map((n) => n.pitch);
     const middle = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 2 : 62;
-    el.scrollTop = (127 - middle) * ROW - (el.clientHeight - 60) / 2;
+    el.scrollTop = (127 - middle) * ROW - (el.clientHeight - 68) / 2;
     el.scrollLeft = 0;
   }, [first]);
 
@@ -221,10 +215,12 @@ export function PianoRoll({ clip }: { clip: Clip }) {
         notes={notes}
         draw={draw}
         onDraw={setDraw}
-        zoom={zoom}
-        onZoom={setZoom}
+        zoom={zoom.zoom}
+        onZoom={zoom.zoomTo}
       />
+      <PianoNavigator duration={clip.duration} zoom={zoom} scroller={scroller} keysWidth={KEYS} />
       <div className="piano-scroll" ref={scroller}>
+        <PianoRuler clip={clip} grid={grid} zoom={zoom} scroller={scroller} keysWidth={KEYS} />
         <div className="piano-inner" style={{ width: KEYS + width }}>
           <div className="keys">
             {PITCHES.map((p) => (
@@ -245,7 +241,7 @@ export function PianoRoll({ clip }: { clip: Clip }) {
             className="notes"
             data-testid="notes"
             data-draw={draw || undefined}
-            style={{ width, height: 128 * ROW, ...gridStyle(grid, scale) }}
+            style={{ width, height: 128 * ROW, ...pianoGridStyle(grid, scale) }}
             onPointerDown={onDown}
           >
             {notes.map((n) => (
