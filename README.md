@@ -93,6 +93,8 @@ npm run desktop      # ビルドして Electron で開く（初回は Electron �
 
 チェーン: Underwater, Cave, Small room, Far away, Behind a wall / Radio, Robot, Monster, Old console / Big impact, Short and tight, Sci-fi weapon / Spell, Dream, Curse / Worn tape, Dense and even, Wobble bass。
 
+Delay、Ping Pong、Flanger、Phaser、Tremolo / Pan、Auto Filter には **Sync** がある。デバイスの右上の選択欄で `1/8` などの音価を選ぶと、Time や Rate がテンポに合わせて決まる（D は付点、T は 3 連）。テンポを変えると追従し、揺れの頭は拍にそろう。`off` に戻すとノブの値に戻る。デバイスの範囲を超える長さは、収まるまで半分（短すぎれば倍）にする。
+
 ループ再生とループの書き出しでは、周期で動くエフェクトの Rate を、ループ長に整数回収まる値へ丸める（継ぎ目を作らないため）。Rate がノブの値と少し変わる。
 
 ## Claude Code から編集する

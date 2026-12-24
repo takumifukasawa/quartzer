@@ -1,5 +1,6 @@
 import { dbToGain } from '../dsp/math.ts';
 import { BLOCK, type Channel, createChannel, LIVE } from './channel.ts';
+import type { Fit } from './effects/shared.ts';
 import { createMetronome, framesPerBeat } from './metronome.ts';
 import type { Plan, PlanEvent, PlanTrack } from './plan.ts';
 
@@ -139,11 +140,16 @@ export function createEngine(sampleRate: number): Engine {
   const isAudible = (t: PlanTrack) =>
     transport?.trackIds ? transport.trackIds.has(t.id) : t.audible;
 
-  const fit = (hz: number) => {
+  const fit: Fit = (hz) => {
     const loop = transport?.loop;
     if (!loop || hz <= 0) return hz;
     const seconds = (loop.end - loop.start) / sampleRate;
     return Math.max(1, Math.round(hz * seconds)) / seconds;
+  };
+  fit.phase = (hz) => {
+    if (!transport) return null;
+    const cycles = ((frame - transport.lead - (transport.loop?.start ?? 0)) / sampleRate) * hz;
+    return cycles - Math.floor(cycles);
   };
 
   /** at most BLOCK samples with no transport event inside */

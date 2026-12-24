@@ -470,6 +470,12 @@
 .vn .param > .toggle .vn-toggle-button:not([data-on]):hover {
   background: var(--vn-control);
 }
+/* the tempo decides the value now: nothing to turn */
+.param[data-synced] > output {
+  align-self: center;
+  color: var(--vn-text-muted);
+  text-align: center;
+}
 /* the lane decides the value now, not the knob */
 .param[data-automated]::before {
   content: '';

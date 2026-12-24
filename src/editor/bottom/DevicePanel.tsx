@@ -9,6 +9,7 @@ import {
   type NumberParam,
   paramDef,
 } from '../../project/params.ts';
+import { syncedParams, syncTarget } from '../../project/tempo-sync.ts';
 import type { Device, VariationGenerator } from '../../project/schema.ts';
 import { randomSeed, useApp, useProject } from '../app.ts';
 import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index.tsx';
@@ -55,6 +56,18 @@ function Param({
         onChange={(o) => session.run(def.label, set(o))}
       />
     );
+  if (syncTarget(device.type, device.params) === param) {
+    const { factor, unit, precision } = def.display ?? { ...def, factor: 1 };
+    const now = Number(syncedParams(device.type, device.params, project.tempo.bpm)[param]);
+    return (
+      <div className="param" data-param={param} data-synced>
+        <span>{def.short ?? def.label}</span>
+        <output title={`Set by Sync at ${project.tempo.bpm} BPM`}>
+          {(now * factor).toFixed(precision)} {unit}
+        </output>
+      </div>
+    );
+  }
   const item = variation?.items.find((i) => i.deviceId === device.id && i.param === param);
   const automated = project.automation.some(
     (l) =>

@@ -65,7 +65,10 @@ export function OpenDialog({ first }: { first: boolean }) {
     const result = parseProject(file.text);
     if (!result.ok) return setProblems(result.problems);
     const stored = await platform.load(result.value.id);
-    const live = !first && current.id === result.value.id ? current : stored?.project;
+    // a copy from an earlier Quartzer is compared as it would open
+    const kept = stored && parseProject(JSON.stringify(stored.project));
+    const live =
+      !first && current.id === result.value.id ? current : kept?.ok ? kept.value : stored?.project;
     if (live && (await isInItsFile(live, platform.files)))
       return app.open(result.value, 'file', disk ?? undefined);
     // the same project in another state: ask before one replaces the other

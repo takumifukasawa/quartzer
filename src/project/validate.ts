@@ -180,7 +180,18 @@ export function validateProject(data: unknown): Result<Project> {
 
 /** version n to n + 1; add an entry when SCHEMA_VERSION goes up */
 export type Migration = (data: Record<string, unknown>) => Record<string, unknown>;
-export const MIGRATIONS: Readonly<Record<number, Migration>> = {};
+export const MIGRATIONS: Readonly<Record<number, Migration>> = {
+  // tempo sync came to these devices
+  1: (data) => {
+    const types = ['delay', 'pingpong', 'flanger', 'phaser', 'tremolo', 'autofilter'];
+    const add = (d: unknown) => {
+      const { type, params } = (d ?? {}) as { type?: unknown; params?: unknown };
+      if (!types.includes(String(type)) || typeof params !== 'object') return d;
+      return { ...(d as object), params: { sync: 'off', ...params } };
+    };
+    return Array.isArray(data.devices) ? { ...data, devices: data.devices.map(add) } : data;
+  },
+};
 
 export function migrate(
   data: unknown,

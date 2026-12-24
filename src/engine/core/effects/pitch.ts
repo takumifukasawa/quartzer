@@ -83,7 +83,7 @@ const freqshift: EffectDef = {
       process: (l, r, at, count, read, fit) => {
         const shift = to('shift', read('shift'));
         const hz = Math.sign(shift) * fit(Math.abs(shift));
-        const [from, end] = carrier.advance(hz, count);
+        const [from, end] = carrier.advance(hz, count, fit);
         const wet = to('mix', read('mix'));
         for (let i = 0; i < count; i++) {
           const angle = 2 * Math.PI * (from + ((end - from) * i) / count);
@@ -107,7 +107,7 @@ const ringmod: EffectDef = {
     return {
       process: (l, r, at, count, read, fit) => {
         const hz = fit(2 ** to('frequency', Math.log2(read('frequency'))));
-        const [from, end] = carrier.advance(hz, count);
+        const [from, end] = carrier.advance(hz, count, fit);
         const wet = to('mix', read('mix'));
         const wave = params().wave as Movement;
         for (let i = 0; i < count; i++) {

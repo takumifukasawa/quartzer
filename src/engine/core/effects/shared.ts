@@ -8,7 +8,11 @@ export type Read = (param: string) => number;
  * loop. A movement that repeats has to use it, or the end of an exported loop does not meet its
  * beginning.
  */
-export type Fit = (hz: number) => number;
+export type Fit = {
+  (hz: number): number;
+  /** where a cycle of this (fitted) rate that began with the song or loop is now, or null while stopped */
+  phase?: (hz: number) => number | null;
+};
 
 /** A stereo effect. `process` works in place on `n` samples from `at`. */
 export type Effect = {
@@ -48,9 +52,16 @@ export function cycle(sampleRate: number) {
   let phase = 0;
   return {
     /** where this block starts and ends; the end may lie beyond 1 */
-    advance: (hz: number, count: number): readonly [from: number, to: number] => {
-      const from = phase;
-      const to = phase + (hz * count) / sampleRate;
+    advance: (
+      rate: number,
+      count: number,
+      fit: Fit,
+      sync?: unknown,
+    ): readonly [from: number, to: number] => {
+      const hz = fit(rate);
+      // on the beat wherever playback began
+      const from = (sync !== undefined && sync !== 'off' ? fit.phase?.(hz) : null) ?? phase;
+      const to = from + (hz * count) / sampleRate;
       phase = to - Math.floor(to);
       return [from, to];
     },

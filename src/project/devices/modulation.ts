@@ -1,4 +1,4 @@
-import { type DeviceDef, hertz, mix, num, rate, ratio } from '../param-def.ts';
+import { type DeviceDef, hertz, mix, num, rate, ratio, syncRate } from '../param-def.ts';
 
 const depth = (description: string, def: number) => ({
   ...ratio('Depth', description, def),
@@ -33,8 +33,9 @@ export const MODULATION = {
     category: 'Modulation',
     label: 'Flanger',
     description: 'A very short moving delay: jets, lasers, metal sweeps',
-    groups: [{ label: '', params: ['rate', 'depth', 'feedback', 'mix'] }],
+    groups: [{ label: '', params: ['sync', 'rate', 'depth', 'feedback', 'mix'] }],
     params: {
+      sync: syncRate,
       rate: rate(0.02, 10, 0.3),
       depth: depth('How far the delay moves', 0.7),
       feedback: feedback(-0.95, 0.95, 0.6),
@@ -46,8 +47,9 @@ export const MODULATION = {
     category: 'Modulation',
     label: 'Phaser',
     description: 'Moving notches: softer than a flanger',
-    groups: [{ label: '', params: ['rate', 'depth', 'frequency', 'feedback', 'mix'] }],
+    groups: [{ label: '', params: ['sync', 'rate', 'depth', 'frequency', 'feedback', 'mix'] }],
     params: {
+      sync: syncRate,
       rate: rate(0.02, 10, 0.4),
       depth: depth('How far the notches move', 0.6),
       frequency: hertz('Centre', 'Middle of the movement', 100, 8000, 900),
@@ -60,7 +62,7 @@ export const MODULATION = {
     category: 'Modulation',
     label: 'Tremolo / Pan',
     description: 'Moves the level up and down, or the sound from side to side',
-    groups: [{ label: '', params: ['shape', 'rate', 'depth', 'offset'] }],
+    groups: [{ label: '', params: ['shape', 'sync', 'rate', 'depth', 'offset'] }],
     params: {
       shape: {
         kind: 'enum',
@@ -69,6 +71,7 @@ export const MODULATION = {
         options: ['sine', 'triangle', 'square'],
         default: 'sine',
       },
+      sync: syncRate,
       rate: rate(0.05, 40, 5),
       depth: depth('How far the level falls', 0.6),
       offset: num({

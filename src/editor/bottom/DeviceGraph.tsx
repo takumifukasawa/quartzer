@@ -1,7 +1,8 @@
 import type { Command } from '../../commands/batch.ts';
 import { type NumberParam, paramDef } from '../../project/params.ts';
 import type { Device } from '../../project/schema.ts';
-import { useApp } from '../app.ts';
+import { syncedParams } from '../../project/tempo-sync.ts';
+import { useApp, useProject } from '../app.ts';
 import { startDrag, type DragMove } from '../kit/drag.ts';
 import { fromPosition, toPosition } from '../kit/scale.ts';
 import { deviceCurve, type GraphId } from './device-curves.ts';
@@ -27,7 +28,9 @@ const MIDDLE = new Set<GraphId>([
 /** The curve of a group of parameters. The filter's can be dragged: cutoff sideways, resonance up. */
 export function DeviceGraph({ device, graph }: { device: Device; graph: GraphId }) {
   const { session } = useApp();
-  const line = deviceCurve(graph, device)
+  const { bpm } = useProject().tempo;
+  const sounding = { ...device, params: syncedParams(device.type, device.params, bpm) };
+  const line = deviceCurve(graph, sounding)
     .map(([x, y], i) => `${i ? 'L' : 'M'}${(x * W).toFixed(1)} ${((1 - y) * H).toFixed(1)}`)
     .join('');
   const middle = MIDDLE.has(graph);

@@ -1,4 +1,4 @@
-import type { Project } from '../project/schema.ts';
+import { type Project, SCHEMA_VERSION } from '../project/schema.ts';
 import { TICKS_PER_BAR } from '../project/time.ts';
 import { applyBatch, type Command } from './batch.ts';
 
@@ -45,7 +45,7 @@ const COMMANDS_OF: Record<Template, Command[]> = {
 export function createProject(template: Template, id: string, seed: number): Project {
   const base: Project = {
     format: 'quartzer',
-    schemaVersion: 1,
+    schemaVersion: SCHEMA_VERSION,
     id,
     name: NAMES[template],
     revision: 0,

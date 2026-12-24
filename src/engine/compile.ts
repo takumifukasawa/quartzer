@@ -2,6 +2,7 @@ import { hashKeys } from '../procedural/random.ts';
 import { resolveEvents } from '../procedural/resolve.ts';
 import { deviceDef } from '../project/params.ts';
 import type { AutomationLane, Device, Project } from '../project/schema.ts';
+import { syncedParams } from '../project/tempo-sync.ts';
 import { ticksToSeconds } from '../project/time.ts';
 import type { CurvePoint, Plan, PlanDevice, PlanEvent } from './core/plan.ts';
 
@@ -21,7 +22,7 @@ export function compile(project: Project): Plan {
     id: d.id,
     type: d.type,
     enabled: d.enabled,
-    params: d.params,
+    params: syncedParams(d.type, d.params, bpm),
     curves: curvesOf((l) => l.target.kind === 'device' && l.target.deviceId === d.id),
     logCurves: Object.entries(deviceDef(d.type).params).flatMap(([id, def]) =>
       def.kind === 'number' && def.scale === 'log' ? [id] : [],

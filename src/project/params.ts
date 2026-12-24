@@ -15,9 +15,11 @@ import {
   num,
   type ParamDef,
   type ParamTable,
+  type ParamValue,
   ratio,
   resonance,
   seconds,
+  syncTime,
 } from './param-def.ts';
 
 export type {
@@ -27,6 +29,7 @@ export type {
   NumberParam,
   ParamDef,
   ParamTable,
+  ParamValue,
 } from './param-def.ts';
 
 /**
@@ -176,9 +179,10 @@ export const DEVICES = {
     category: 'Space',
     label: 'Delay',
     description: 'Feedback delay',
-    groups: [{ label: '', params: ['time', 'feedback', 'tone', 'mix'] }],
+    groups: [{ label: '', params: ['sync', 'time', 'feedback', 'tone', 'mix'] }],
     params: {
-      time: seconds('Time', 'Delay time; it does not follow the tempo', 0.005, 2, 0.25),
+      sync: syncTime,
+      time: seconds('Time', 'Delay time while Sync is off', 0.005, 2, 0.25),
       feedback: ratio('Feedback', 'Share fed back into the delay', 0.35, 0.95),
       tone: num({
         label: 'Tone',
@@ -232,7 +236,6 @@ export type DeviceType = keyof typeof DEVICES;
 export const DEVICE_TYPES = (Object.keys(DEVICES) as DeviceType[]).sort(
   (a, b) => CATEGORIES.indexOf(DEVICES[a].category) - CATEGORIES.indexOf(DEVICES[b].category),
 );
-export type ParamValue = number | string;
 
 export const deviceDef = (type: DeviceType): DeviceDef => DEVICES[type];
 
