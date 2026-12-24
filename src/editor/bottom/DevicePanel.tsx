@@ -15,6 +15,7 @@ import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index
 import { graphOf } from './device-curves.ts';
 import { DrumPads } from './DrumPads.tsx';
 import { DeviceGraph } from './DeviceGraph.tsx';
+import { SynthPresetMenu } from './SynthPresetMenu.tsx';
 
 /** A useful first range around the value: a quarter of the parameter's range to each side. */
 function rangeAround(def: NumberParam, value: number): { min: number; max: number } {
@@ -161,6 +162,7 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                 {Icons.power}
               </Toggle>
               <h3 title={def.description}>{def.label}</h3>
+              {d.type === 'synth' && <SynthPresetMenu device={d} />}
               <span className="spacer" />
               {index >= 0 && (
                 <>

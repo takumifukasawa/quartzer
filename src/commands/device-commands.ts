@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { defaultParams, deviceDef } from '../project/params.ts';
 import { zDeviceType, zId, zParamValues } from '../project/schema.ts';
 import { CHAIN_IDS, type ChainId, CHAINS } from './chains.ts';
+import { presetParams, SYNTH_PRESET_IDS, type SynthPresetId } from './synth-presets.ts';
 import { assign, command, CommandError, find, removeWhere } from './define.ts';
 
 export const deviceCommands = {
@@ -51,6 +52,20 @@ export const deviceCommands = {
       const device = find(d, 'devices', deviceId);
       assign(device, { enabled });
       if (params) Object.assign(device.params, params);
+    },
+  }),
+  'device.applyPreset': command({
+    description:
+      'Set every parameter of a synth to a preset; see `synthPresets` in the catalogue. What a preset leaves out gets its default. Automation and effects stay.',
+    args: z.strictObject({
+      deviceId: zId,
+      preset: z.enum(SYNTH_PRESET_IDS as [SynthPresetId, ...SynthPresetId[]]),
+    }),
+    apply: (d, { deviceId, preset }) => {
+      const device = find(d, 'devices', deviceId);
+      if (device.type !== 'synth')
+        throw new CommandError('conflict', 'only a synth has presets', deviceId);
+      device.params = presetParams(preset);
     },
   }),
   'device.move': command({
