@@ -60,6 +60,7 @@ project ← procedural ← commands ← cli
 
 - **デバイスを足す**: 分類ごとに `src/project/devices/` へ定義、`src/engine/core/effects/` へ DSP、`src/editor/bottom/effect-curves.ts` へグラフを書く。`tests/effects.test.ts` が全エフェクトの無音、範囲の両端、余韻、ループの継ぎ目を確かめる。周期で動くものは `process` の `fit` で周期をループ長に合わせる（合わせないと書き出したループに切れ目が出る）。用途別の組み合わせは `src/commands/chains.ts`。画面、CLI のコマンド一覧、候補、オートメーションはパラメータ表から作られる。
 - **音源を足す**: 定義を `src/project/devices/`、発音を `src/engine/core/` に書き、`src/engine/core/instruments.ts` に登録する。音源は 1 トラックに 1 つ。ドラムの配合は `drum-kits.ts`、キットの中の音量は `drum-levels.ts`（測ったピークから決めた値。配合を変えたら測り直す）。
+- **MIDI ファイル**: `src/commands/smf.ts` がバイト列の読み書き、`src/commands/midi-file.ts` がプロジェクトとの変換（読み込みはコマンドの一覧になる）。
 - **編集操作を足す**: `src/commands/` にコマンドを足す。検証、dry-run、差分、Undo、JSON Schema が付く。
 - **規則を足す**: `src/project/schema.ts` の `Generator` に型、`src/procedural/` に計算、`src/engine/compile.ts` が呼ぶ `resolve.ts` に適用を足す。計算を変えるときは `algorithmVersion` を上げ、古いプロジェクトの結果を保つ。ドラムの型の表（`src/procedural/beat-grooves.ts`）も結果の一部なので、公開後に直すときは同じ扱いにする。
 - **別の環境で動かす**: `Platform` を実装する。実ファイルを扱える環境では `files` も実装する（例: `src/desktop/`）。

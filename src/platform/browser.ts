@@ -19,6 +19,17 @@ function open(): Promise<IDBDatabase> {
   return done(request);
 }
 
+/** asks the person for a file; null when they choose none */
+const choose = (accept: string): Promise<File | null> =>
+  new Promise((resolve) => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = accept;
+    input.oncancel = () => resolve(null);
+    input.onchange = () => resolve(input.files?.[0] ?? null);
+    input.click();
+  });
+
 /** IndexedDB, file inputs and downloads. */
 export function createBrowserPlatform(): Platform {
   let db: Promise<IDBDatabase> | null = null;
@@ -62,19 +73,14 @@ export function createBrowserPlatform(): Platform {
       await finished;
       return { ok: true, stamp };
     },
-    openText: (accept) =>
-      new Promise((resolve, reject) => {
-        const input = document.createElement('input');
-        input.type = 'file';
-        input.accept = accept;
-        input.oncancel = () => resolve(null);
-        input.onchange = () => {
-          const file = input.files?.[0];
-          if (!file) resolve(null);
-          else file.text().then((text) => resolve({ name: file.name, text }), reject);
-        };
-        input.click();
-      }),
+    openText: async (accept) => {
+      const file = await choose(accept);
+      return file && { name: file.name, text: await file.text() };
+    },
+    openBytes: async (accept) => {
+      const file = await choose(accept);
+      return file && { name: file.name, bytes: new Uint8Array(await file.arrayBuffer()) };
+    },
     saveFile: async (name, data, type) => {
       const url = URL.createObjectURL(new Blob([data], { type }));
       const link = document.createElement('a');

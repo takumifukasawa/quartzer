@@ -12,6 +12,7 @@ import {
   TimeSwitch,
   Toggle,
 } from './kit/index.tsx';
+import { saveMidi } from './export.ts';
 import { FileStatus } from './FileStatus.tsx';
 import { Meter } from './Meters.tsx';
 import { PlayAlong, RecordButton } from './record/RecordControls.tsx';
@@ -121,11 +122,14 @@ export function TopBar() {
                 ]
               : [{ id: 'save', label: 'Save as JSON', hint: '⌘S' }]),
             { id: 'edits', label: 'Apply edit file…' },
+            { id: 'midi', label: 'Import MIDI file…' },
+            { id: 'save-midi', label: 'Export as MIDI file', disabled: !project.clips.length },
           ]}
           onSelect={(id) => {
             if (id === 'save') void app.save();
             else if (id === 'save-as') void app.saveAs();
-            else view.set({ dialog: id as 'start' | 'open' | 'edits' });
+            else if (id === 'save-midi') void saveMidi(app);
+            else view.set({ dialog: id as 'start' | 'open' | 'edits' | 'midi' });
           }}
         >
           Quartzer

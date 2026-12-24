@@ -24,7 +24,7 @@ export type ViewState = {
   zoom: number;
   /** where playback starts, ticks */
   cursor: number;
-  dialog: 'start' | 'open' | 'export' | 'edits' | null;
+  dialog: 'start' | 'open' | 'export' | 'edits' | 'midi' | null;
 };
 
 export type Store<T> = {

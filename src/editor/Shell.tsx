@@ -7,6 +7,7 @@ import { Mixer } from './bottom/Mixer.tsx';
 import { PianoRoll } from './bottom/PianoRoll.tsx';
 import { EditsDialog } from './dialogs/EditsDialog.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
+import { MidiDialog } from './dialogs/MidiDialog.tsx';
 import { ProblemList } from './dialogs/ProblemList.tsx';
 import { FileConflict } from './dialogs/FileConflict.tsx';
 import { OpenDialog, StartDialog, StorageConflict } from './dialogs/ProjectDialogs.tsx';
@@ -129,6 +130,7 @@ export function Shell({ first }: { first: boolean }) {
       {dialog === 'open' && <OpenDialog first={needsProject} />}
       {dialog === 'export' && <ExportDialog />}
       {dialog === 'edits' && <EditsDialog />}
+      {dialog === 'midi' && <MidiDialog />}
     </MeterProvider>
   );
 }

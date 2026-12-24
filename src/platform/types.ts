@@ -45,6 +45,7 @@ export type Platform = {
   ) => Promise<{ ok: true; stamp: string } | { ok: false; other: StoredProject }>;
   /** asks the person for a file; null when they choose none */
   openText: (accept: string) => Promise<{ name: string; text: string } | null>;
+  openBytes: (accept: string) => Promise<{ name: string; bytes: Uint8Array } | null>;
   saveFile: (name: string, data: Uint8Array<ArrayBuffer> | string, type: string) => Promise<void>;
   /** present where projects are kept in files on disk (the desktop app) */
   files?: ProjectFiles;
