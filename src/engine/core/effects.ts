@@ -1,4 +1,4 @@
-import { createFilter, type FilterType, onePole } from '../dsp/filter.ts';
+import { createFilter, filterTail, type FilterType, onePole } from '../dsp/filter.ts';
 import { dbToGain } from '../dsp/math.ts';
 import { DISTORTION } from './effects/distortion.ts';
 import { DYNAMICS } from './effects/dynamics.ts';
@@ -29,7 +29,7 @@ const filter: EffectDef = {
       },
     };
   },
-  tail: () => 0.1,
+  tail: (p) => filterTail(n(p, 'cutoff'), n(p, 'resonance')),
 };
 
 const drive: EffectDef = {

@@ -165,6 +165,27 @@ describe('sampler', () => {
     expect(difference(left, sine(100, 1), 0, SR - 1)).toBeLessThan(0.001);
   });
 
+  it('fades one round of a loop into the next', () => {
+    // 110.3 Hz does not fit the loop: without the fade there is a jump at each seam
+    const jump = (loopFade: number, direction: string) => {
+      const params = { mode: 'loop', loopStart: 0.4, end: 0.8, loopFade, direction };
+      const p = note(imported(sine(110.3, 0.5), undefined, SR, params), { duration: 1 });
+      const { left } = play(
+        edit(p, { op: 'clip.update', clipId: p.clips[0]!.id, duration: 1 }),
+        0,
+        1,
+      );
+      let most = 0;
+      for (let i = 1000; i < 47000; i++) most = Math.max(most, Math.abs(left[i]! - left[i - 1]!));
+      return most;
+    };
+    const steepest = 0.5 * 2 * Math.PI * (110.3 / SR);
+    for (const direction of ['forward', 'reverse']) {
+      expect(jump(0, direction)).toBeGreaterThan(steepest * 5);
+      expect(jump(0.03, direction)).toBeLessThan(steepest * 1.5);
+    }
+  });
+
   it('plays a part, backwards too', () => {
     const ramp = Float32Array.from({ length: 9600 }, (_, i) => i / 9600);
     const part = play(imported(ramp, ramp, SR, { start: 0.25, end: 0.75 }), 0, 0.2).left;
@@ -214,6 +235,10 @@ describe('sounds in a project', () => {
     const back = parseProject(serializeProject(sound));
     expect(back).toEqual({ ok: true, value: sound });
     const { samples: _, ...old } = project('loop');
+    const params: Record<string, unknown> = { ...sound.devices[0]!.params };
+    delete params.loopFade;
+    const third = { ...sound, schemaVersion: 3, devices: [{ ...sound.devices[0]!, params }] };
+    expect(parseProject(JSON.stringify(third))).toEqual({ ok: true, value: sound });
     const read = parseProject(JSON.stringify({ ...old, schemaVersion: 2 }));
     expect(read.ok && read.value.samples).toEqual([]);
   });

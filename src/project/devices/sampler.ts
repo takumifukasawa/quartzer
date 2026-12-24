@@ -17,7 +17,17 @@ export const SAMPLER = {
     groups: [
       {
         label: 'Sample',
-        params: ['mode', 'direction', 'start', 'end', 'loopStart', 'root', 'tune', 'level'],
+        params: [
+          'mode',
+          'direction',
+          'start',
+          'end',
+          'loopStart',
+          'loopFade',
+          'root',
+          'tune',
+          'level',
+        ],
       },
       { label: 'Amp', params: ['attack', 'decay', 'sustain', 'release'] },
     ],
@@ -42,6 +52,22 @@ export const SAMPLER = {
       loopStart: {
         ...place('Loop start', 'Where the loop mode jumps back to; not before Start', 0),
         short: 'Loop',
+      },
+      loopFade: {
+        ...num({
+          label: 'Loop fade',
+          short: 'Fade',
+          description:
+            'Blends the end of each round into the sound before Loop start, against a click; it can be no longer than that sound or the loop',
+          unit: 's',
+          min: 0,
+          max: 1,
+          default: 0,
+          step: 0.001,
+          snap: 0.01,
+          precision: 4,
+          display: { factor: 1000, unit: 'ms', precision: 0 },
+        }),
       },
       root: num({
         label: 'Root key',

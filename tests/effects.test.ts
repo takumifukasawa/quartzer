@@ -256,3 +256,17 @@ test.each(CHAIN_IDS)('chain %s: one command, audible, not much too loud', (chain
   expect(peak(f!.left)).toBeGreaterThan(0.02);
   expect(peak(f!.left)).toBeLessThan(1);
 });
+
+test('a sharp, low filter is written to the end of its ringing', () => {
+  for (const type of ['filter', 'autofilter'] as const) {
+    const params = { ...defaultParams(type), cutoff: 60, resonance: 20 };
+    const tail = EFFECTS[type]!.tail(params);
+    const { l } = through(
+      type,
+      { cutoff: 60, resonance: 20 },
+      (i) => (i === 0 ? 1 : 0),
+      Math.ceil(tail) + 1,
+    );
+    expect(peak(l, tail)).toBeLessThan(peak(l, 0) * 0.001);
+  }
+});

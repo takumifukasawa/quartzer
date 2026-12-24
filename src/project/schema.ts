@@ -11,7 +11,7 @@ import {
 } from './params.ts';
 
 /** The saved project. Plain JSON; ticks are integers at 960 PPQ, sound times are seconds. */
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 export const TRACK_COLORS = 8;
 /** ten minutes at 300 BPM is 2,880,000 ticks; this bounds every position in the file */
 export const MAX_TICKS = 10_000_000;

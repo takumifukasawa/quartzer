@@ -37,6 +37,10 @@ export function createFilter(sampleRate: number): Filter {
   };
 }
 
+/** Seconds until a filter that is no longer fed has fallen by 80 dB; a sharp, low one rings long. */
+export const filterTail = (hz: number, q: number): number =>
+  Math.max(0.1, ((Math.log(1e4) + Math.log(Math.max(1, q))) * q) / (Math.PI * Math.max(10, hz)));
+
 /** One-pole low-pass coefficient for `hz`. */
 export const onePole = (hz: number, sampleRate: number): number =>
   1 - Math.exp((-2 * Math.PI * Math.min(hz, sampleRate * 0.45)) / sampleRate);

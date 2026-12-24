@@ -1,6 +1,6 @@
 import { band, createBiquad } from '../../dsp/biquad.ts';
 import { lag } from '../../dsp/dynamics.ts';
-import { createFilter, type FilterType, onePole } from '../../dsp/filter.ts';
+import { createFilter, filterTail, type FilterType, onePole } from '../../dsp/filter.ts';
 import { midiToHz } from '../../dsp/math.ts';
 import { formant } from '../../dsp/vowels.ts';
 import { cycle, delayLine, type EffectDef, glides, valueOf } from './shared.ts';
@@ -67,7 +67,12 @@ const autofilter: EffectDef = {
       },
     };
   },
-  tail: () => 0.1,
+  // at the lowest place of the movement
+  tail: (p) =>
+    filterTail(
+      valueOf(p, 'cutoff') / 2 ** (valueOf(p, 'depth') + Math.max(0, -valueOf(p, 'envelope'))),
+      valueOf(p, 'resonance'),
+    ),
 };
 
 /** the formants alone are thin */
