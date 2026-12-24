@@ -1,10 +1,11 @@
 import { hashKeys } from '../procedural/random.ts';
 import { resolveEvents } from '../procedural/resolve.ts';
 import { deviceDef } from '../project/params.ts';
+import { decodeSamples } from '../project/samples.ts';
 import type { AutomationLane, Device, Project } from '../project/schema.ts';
 import { syncedParams } from '../project/tempo-sync.ts';
 import { ticksToSeconds } from '../project/time.ts';
-import type { CurvePoint, Plan, PlanDevice, PlanEvent } from './core/plan.ts';
+import type { CurvePoint, Plan, PlanDevice, PlanEvent, PlanSample } from './core/plan.ts';
 
 /** The project as the engine plays it. */
 export function compile(project: Project): Plan {
@@ -18,6 +19,12 @@ export function compile(project: Project): Plan {
   const lanes = project.automation.filter((l) => l.enabled && l.points.length > 0);
   const curvesOf = (match: (l: AutomationLane) => boolean) =>
     Object.fromEntries(lanes.filter(match).map((l) => [l.target.param, curve(l)]));
+  const sampleOf = (d: Device): { sample?: PlanSample } => {
+    const s = project.samples.find((x) => x.id === d.sampleId);
+    if (!s) return {};
+    const { id, rate, channels, frames } = s;
+    return { sample: { id, rate, channels, frames, data: decodeSamples(s) } };
+  };
   const device = (d: Device): PlanDevice => ({
     id: d.id,
     type: d.type,
@@ -27,6 +34,7 @@ export function compile(project: Project): Plan {
     logCurves: Object.entries(deviceDef(d.type).params).flatMap(([id, def]) =>
       def.kind === 'number' && def.scale === 'log' ? [id] : [],
     ),
+    ...sampleOf(d),
   });
 
   const events = new Map<string, PlanEvent[]>(project.tracks.map((t) => [t.id, []]));

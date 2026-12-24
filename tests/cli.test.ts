@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runCli } from '../src/cli/run.ts';
+import { encodeWav } from '../src/engine/wav.ts';
 import { serializeProject } from '../src/project/validate.ts';
 import { song } from './helpers.ts';
 
@@ -57,6 +58,29 @@ describe('cli', () => {
     expect((await readFile(wav)).length).toBe(44 + 768000 * 4);
     const stems = (await cli('render', file, '--range', 'loop', '--stems')).json();
     expect(stems.files).toHaveLength(3);
+  });
+
+  it('puts a WAV file on a new track, or into the sampler of a track', async () => {
+    const tone = Float32Array.from({ length: 4800 }, (_, i) => 0.5 * Math.sin(i / 10));
+    const wav = join(dir, 'Snare hit.wav');
+    await writeFile(wav, encodeWav(tone, tone, 48000));
+    const out = join(dir, 'with-sound.quartzer.json');
+    expect((await cli('wav-import', file, wav, '--out', out, '--at', '3840')).code).toBe(0);
+    const p = (await cli('inspect', out)).json();
+    const track = p.tracks.at(-1);
+    expect(track).toMatchObject({ name: 'Snare hit', clips: [{ start: 3840, noteCount: 1 }] });
+    expect(p.samples).toMatchObject([{ name: 'Snare hit', seconds: 0.1, channels: 2 }]);
+    const again = ['--track', track.id, '--name', 'Other', '--force'];
+    expect((await cli('wav-import', out, wav, '--out', out, ...again)).code).toBe(0);
+    // the whole project, but not the data
+    const full = (await cli('inspect', out, '--full')).json();
+    expect(full.samples).toMatchObject([{ name: 'Other' }]);
+    expect(JSON.stringify(full.samples).length).toBeLessThan(300);
+    const levels = (await cli('render', out, '--tracks', track.id)).json();
+    expect(levels.files[0].peakDb).toBeCloseTo(-6, 0);
+    // neither a WAV file nor a sampler
+    expect((await cli('wav-import', file, file, '--out', out, '--force')).code).toBe(1);
+    expect((await cli('wav-import', file, wav, '--out', out, '--track', 'lead')).code).toBe(2);
   });
 
   it('explains wrong usage and missing files', async () => {

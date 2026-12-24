@@ -32,7 +32,8 @@ export function tailSeconds(plan: Plan, trackIds?: readonly string[]): number {
   for (const t of plan.tracks) {
     if (trackIds && !trackIds.includes(t.id)) continue;
     let tail = t.instrument
-      ? (INSTRUMENTS[t.instrument.type]?.tail(t.instrument.params, t.events) ?? 0)
+      ? (INSTRUMENTS[t.instrument.type]?.tail(t.instrument.params, t.events, t.instrument.sample) ??
+        0)
       : 0;
     for (const e of t.effects) if (e.enabled) tail += EFFECTS[e.type]?.tail(e.params) ?? 0;
     longest = Math.max(longest, tail);

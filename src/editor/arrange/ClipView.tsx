@@ -5,6 +5,7 @@ import {
   resolveClipNotes,
 } from '../../procedural/resolve.ts';
 import type { Clip, Project } from '../../project/schema.ts';
+import { clipWave } from './clip-wave.ts';
 
 /** A clip with its notes as they will sound. */
 export const ClipView = memo(function ClipView({
@@ -21,6 +22,7 @@ export const ClipView = memo(function ClipView({
   color: number;
 }) {
   const notes = useMemo(() => resolveClipNotes(project, clip), [project, clip]);
+  const wave = useMemo(() => clipWave(project, clip, notes), [project, clip, notes]);
   const pitches = notes.map((n) => n.pitch);
   const low = Math.min(...pitches, 127) - 2;
   const span = Math.max(12, Math.max(...pitches, 0) + 2 - low);
@@ -41,17 +43,28 @@ export const ClipView = memo(function ClipView({
           <i title="Has rules" />
         )}
       </span>
-      <svg viewBox={`0 0 ${clip.duration} ${span}`} preserveAspectRatio="none" aria-hidden="true">
-        {notes.map((n) => (
-          <rect
-            key={n.id}
-            x={n.start}
-            y={span - (n.pitch - low) - 1}
-            width={Math.max(n.duration, clip.duration / width)}
-            height={1}
-          />
-        ))}
-      </svg>
+      {wave ? (
+        <svg
+          className="clip-wave"
+          viewBox={`0 0 ${clip.duration} 1`}
+          preserveAspectRatio="none"
+          aria-hidden="true"
+        >
+          <path d={wave} />
+        </svg>
+      ) : (
+        <svg viewBox={`0 0 ${clip.duration} ${span}`} preserveAspectRatio="none" aria-hidden="true">
+          {notes.map((n) => (
+            <rect
+              key={n.id}
+              x={n.start}
+              y={span - (n.pitch - low) - 1}
+              width={Math.max(n.duration, clip.duration / width)}
+              height={1}
+            />
+          ))}
+        </svg>
+      )}
       <div className="clip-edge" data-edge />
     </div>
   );

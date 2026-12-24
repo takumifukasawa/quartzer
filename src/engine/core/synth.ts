@@ -9,8 +9,15 @@ export type Voice = {
   key: string;
   /** a new voice cuts the sounding ones of the same group */
   choke?: string;
-  /** adds `n` samples to `out` from `at` */
-  render: (out: Float32Array, at: number, n: number, params: PlanParams, read: Read) => void;
+  /** adds `n` samples to `out` from `at`; a stereo instrument gets a `right` and `out` is left */
+  render: (
+    out: Float32Array,
+    at: number,
+    n: number,
+    params: PlanParams,
+    read: Read,
+    right?: Float32Array,
+  ) => void;
   /** note off after `frames` more samples */
   gate: (frames: number) => void;
   /** a quick fade, for a note that was deleted or is started again */

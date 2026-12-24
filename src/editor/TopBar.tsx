@@ -17,6 +17,7 @@ import { FileStatus } from './FileStatus.tsx';
 import { Meter } from './Meters.tsx';
 import { PlayAlong, RecordButton } from './record/RecordControls.tsx';
 import { useValue } from './store/view.ts';
+import { importWav } from './wav-import.ts';
 
 function ProjectName() {
   const { session } = useApp();
@@ -123,11 +124,13 @@ export function TopBar() {
               : [{ id: 'save', label: 'Save as JSON', hint: '⌘S' }]),
             { id: 'edits', label: 'Apply edit file…' },
             { id: 'midi', label: 'Import MIDI file…' },
+            { id: 'wav', label: 'Import WAV file…' },
             { id: 'save-midi', label: 'Export as MIDI file', disabled: !project.clips.length },
           ]}
           onSelect={(id) => {
             if (id === 'save') void app.save();
             else if (id === 'save-as') void app.saveAs();
+            else if (id === 'wav') void importWav(app);
             else if (id === 'save-midi') void saveMidi(app);
             else view.set({ dialog: id as 'start' | 'open' | 'edits' | 'midi' });
           }}

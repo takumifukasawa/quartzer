@@ -1,5 +1,6 @@
 import type { PlayOptions, PlayRange } from '../core/engine.ts';
 import type { Plan } from '../core/plan.ts';
+import { createSender } from './sample-link.ts';
 import { type FromEngine, PROCESSOR, type ToEngine } from './messages.ts';
 // oxlint-disable-next-line import/default -- Vite makes the default export of `?url`
 import processorUrl from './processor.ts?worker&url';
@@ -52,6 +53,7 @@ export function createPlayer(): Player {
   let source: { node: AudioBufferSourceNode; gain: GainNode } | null = null;
   let id = 0;
   let click = false;
+  let forThread = createSender();
   let levels: Levels = { tracks: {}, master: 0 };
   let state: PlayerState = { audio: 'idle', playing: false, error: null };
   const listeners = new Set<() => void>();
@@ -88,7 +90,9 @@ export function createPlayer(): Player {
       };
       made.connect(context.destination);
       node = made;
-      if (plan) send({ type: 'plan', plan });
+      // a new thread has no sounds yet
+      forThread = createSender();
+      if (plan) send({ type: 'plan', plan: forThread(plan) });
       send({ type: 'click', on: click });
       setState({ audio: 'ready' });
       return made;
@@ -138,7 +142,7 @@ export function createPlayer(): Player {
   return {
     setPlan: (next) => {
       plan = next;
-      send({ type: 'plan', plan: next });
+      if (node) send({ type: 'plan', plan: forThread(next) });
     },
     play: async (options) => {
       const request = ++id;

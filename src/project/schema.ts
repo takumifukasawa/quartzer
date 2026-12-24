@@ -10,7 +10,7 @@ import {
 } from './params.ts';
 
 /** The saved project. Plain JSON; ticks are integers at 960 PPQ, sound times are seconds. */
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 export const TRACK_COLORS = 8;
 /** ten minutes at 300 BPM is 2,880,000 ticks; this bounds every position in the file */
 export const MAX_TICKS = 10_000_000;
@@ -106,6 +106,7 @@ export const zDevice = z.strictObject({
   type: zDeviceType,
   enabled: z.boolean(),
   params: zParamValues,
+  sampleId: zId.optional().describe('The sound of a sampler'),
 });
 export type Device = z.infer<typeof zDevice>;
 
@@ -246,6 +247,17 @@ export const zGenerator = z.discriminatedUnion('type', [zVariation, zPattern, zH
 export type Generator = z.infer<typeof zGenerator>;
 export type GeneratorType = Generator['type'];
 
+/** A recorded sound that samplers play. */
+export const zSample = z.strictObject({
+  id: zId,
+  name: zName,
+  rate: z.number().int().min(8000).max(192000).describe('Frames per second').meta({ unit: 'Hz' }),
+  channels: z.union([z.literal(1), z.literal(2)]),
+  frames: z.number().int().min(1).describe('Length in frames; at most 60 seconds'),
+  data: z.string().describe('Base64 of 16-bit little-endian PCM, channels interleaved'),
+});
+export type Sample = z.infer<typeof zSample>;
+
 export const zProject = z.strictObject({
   format: z.literal('quartzer'),
   schemaVersion: z.literal(SCHEMA_VERSION),
@@ -262,5 +274,6 @@ export const zProject = z.strictObject({
   devices: z.array(zDevice).max(1024),
   automation: z.array(zLane).max(1024),
   generators: z.array(zGenerator).max(5000),
+  samples: z.array(zSample).max(128),
 });
 export type Project = z.infer<typeof zProject>;

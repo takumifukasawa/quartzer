@@ -18,6 +18,7 @@ import { MeterProvider } from './Meters.tsx';
 import { useShortcuts } from './shortcuts.ts';
 import { SidePanel } from './side/SidePanel.tsx';
 import { type BottomTab, useValue } from './store/view.ts';
+import { useWavDrop } from './wav-import.ts';
 import { TopBar } from './TopBar.tsx';
 
 function Bottom() {
@@ -92,12 +93,33 @@ function Refused() {
   );
 }
 
+/** What was done differently than asked. */
+function Notice() {
+  const { view } = useApp();
+  const notice = useView((v) => v.notice);
+  useEffect(() => {
+    if (!notice) return;
+    const timer = setTimeout(() => view.set({ notice: null }), 8000);
+    return () => clearTimeout(timer);
+  }, [notice, view]);
+  if (!notice) return null;
+  return (
+    <div className="toast" role="status">
+      <p>{notice}</p>
+      <IconButton label="Dismiss" variant="ghost" onClick={() => view.set({ notice: null })}>
+        {Icons.close}
+      </IconButton>
+    </div>
+  );
+}
+
 /** `first`: nothing was ever opened here, so a project has to be made or opened before editing */
 export function Shell({ first }: { first: boolean }) {
   const app = useApp();
   const dialog = useView((v) => v.dialog);
   const project = useProject();
   useShortcuts();
+  useWavDrop();
   useEffect(() => {
     document.title = `${project.name} – Quartzer`;
   }, [project.name]);
@@ -127,6 +149,7 @@ export function Shell({ first }: { first: boolean }) {
         <Bottom />
       </div>
       <Refused />
+      <Notice />
       <StorageConflict />
       <LeaveUnsaved />
       {app.file && <FileConflict link={app.file} />}

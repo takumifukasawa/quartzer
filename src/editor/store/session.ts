@@ -34,6 +34,8 @@ export type Session = {
   /** another project: the history starts again */
   replace: (project: Project) => void;
   clearProblems: () => void;
+  /** shows why something could not be done */
+  refuse: (problems: readonly Problem[]) => void;
   /** called with the project an edit is about to confirm; it may confirm something else first */
   beforeCommit: (listener: (next: Project) => void) => void;
 };
@@ -131,5 +133,6 @@ export function createSession(initial: Project): Session {
       before = listener;
     },
     clearProblems: () => set({ problems: [] }),
+    refuse: (problems) => set({ problems }),
   };
 }

@@ -6,14 +6,17 @@ import { commandCatalog, projectJsonSchema } from '../commands/catalog.ts';
 import { diffProjects } from '../commands/diff.ts';
 import { importCommands, type MidiImport, projectToMidi, readMidi } from '../commands/midi-file.ts';
 import { SmfError } from '../commands/smf.ts';
+import { WavError } from '../commands/wav-file.ts';
 import { createProject, type Template, TEMPLATES } from '../commands/templates.ts';
 import { hashKeys } from '../procedural/random.ts';
 import { resolveEvents } from '../procedural/resolve.ts';
 import { variationCandidates } from '../procedural/variation.ts';
 import type { Problem } from '../project/problems.ts';
+import { withoutSampleData } from '../project/samples.ts';
 import type { Project } from '../project/schema.ts';
 import { parseProject, serializeProject, validateProject } from '../project/validate.ts';
 import { type Args, parseArgs, text, UsageError } from './args.ts';
+import { wavCommands } from './wav-import.ts';
 import { renderCommand } from './render-command.ts';
 
 export type Io = { out: (text: string) => void; err: (text: string) => void };
@@ -21,7 +24,7 @@ export type Io = { out: (text: string) => void; err: (text: string) => void };
 const USAGE = `quartzer <command>
 
   new <file> [--template one-shot|loop|empty] [--name <name>]
-  inspect <file> [--full]              summary, or the whole project
+  inspect <file> [--full]              summary, or the whole project (without the data of sounds)
   validate <file>
   events <file>                        the notes as they will sound (rules applied)
   candidates <file> <generatorId>      the four candidates of a variation rule
@@ -32,6 +35,9 @@ const USAGE = `quartzer <command>
   render <file> [--out <wav>] [--range project|loop|<s>..<s>] [--clip <id>]
          [--mode loop|one-shot] [--tracks a,b] [--stems] [--rate 48000|44100] [--force]
                                        WAV and levels; without --out only the levels
+  wav-import <file> <wav> --out <file> [--track <id>] [--at <ticks>] [--name <name>] [--force]
+                                       a new track that plays the WAV file, or with --track the
+                                       sound of the sampler on that track
   midi-export <file> --out <mid> [--force]
                                        the notes of all tracks (rules applied)
   midi-import <mid> --out <file> [--name <name>] [--force]
@@ -89,6 +95,7 @@ const summary = (p: Project) => ({
       .map(({ points, trackId: _, ...l }) => ({ ...l, pointCount: points.length })),
   })),
   generators: p.generators,
+  samples: p.samples.map(({ data: _, ...s }) => ({ ...s, seconds: s.frames / s.rate })),
 });
 
 async function write(path: string, content: string | Uint8Array, force: boolean) {
@@ -139,7 +146,7 @@ async function dispatch(name: string | undefined, a: Args): Promise<unknown> {
     }
     case 'inspect': {
       const project = await load(need(a, 0, 'file'));
-      return a.flags.has('full') ? project : summary(project);
+      return a.flags.has('full') ? withoutSampleData(project) : summary(project);
     }
     case 'validate': {
       const p = await load(need(a, 0, 'file'));
@@ -194,6 +201,25 @@ async function dispatch(name: string | undefined, a: Args): Promise<unknown> {
         throw e;
       }
     }
+    case 'wav-import': {
+      const before = await load(need(a, 0, 'file'));
+      const path = need(a, 1, 'wav');
+      const out = text(a, 'out');
+      if (!out) throw new UsageError('give --out <file>');
+      try {
+        const { wav, commands } = await wavCommands(before, path, a);
+        const result = applyBatch(before, { expectedRevision: before.revision, commands });
+        if (!result.ok) throw new Refused(result.problems);
+        const { project } = result.value;
+        await write(out, serializeProject(project), a.flags.has('force'));
+        const changes = diffProjects(before, project);
+        return { ok: true, path: out, warnings: wav.warnings, changes };
+      } catch (e) {
+        if (e instanceof WavError)
+          throw new Refused([{ code: 'invalid-shape', message: e.message }]);
+        throw e;
+      }
+    }
     case 'midi-export': {
       const project = await load(need(a, 0, 'file'));
       const out = text(a, 'out');
@@ -208,7 +234,18 @@ async function dispatch(name: string | undefined, a: Args): Promise<unknown> {
   }
 }
 
-const VALUES = ['template', 'name', 'out', 'range', 'clip', 'mode', 'tracks', 'rate'];
+const VALUES = [
+  'template',
+  'name',
+  'out',
+  'range',
+  'clip',
+  'mode',
+  'tracks',
+  'rate',
+  'track',
+  'at',
+];
 const SWITCHES = ['full', 'dry-run', 'force', 'stems', 'help'];
 
 /** Runs one command and returns the exit code. */

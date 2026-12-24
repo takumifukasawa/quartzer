@@ -3,6 +3,7 @@ import { DRUMS } from './devices/drums.ts';
 import { DYNAMICS } from './devices/dynamics.ts';
 import { MODULATION } from './devices/modulation.ts';
 import { PITCH } from './devices/pitch.ts';
+import { SAMPLER } from './devices/sampler.ts';
 import { SPACE } from './devices/space.ts';
 import { STEREO } from './devices/stereo.ts';
 import { TONE } from './devices/tone.ts';
@@ -222,6 +223,7 @@ export const DEVICES = {
       mix: { ...ratio('Mix', 'Dry (0) to room (1)', 0.2), automatable: true },
     },
   },
+  ...SAMPLER,
   ...TONE,
   ...DYNAMICS,
   ...DISTORTION,

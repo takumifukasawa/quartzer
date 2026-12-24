@@ -6,6 +6,15 @@ export type CurvePoint = { time: number; value: number; hold: boolean };
 export type Curves = Readonly<Record<string, readonly CurvePoint[]>>;
 export type PlanParams = Readonly<Record<string, number | string>>;
 
+/** 16-bit samples, channels interleaved */
+export type PlanSample = {
+  id: string;
+  rate: number;
+  channels: 1 | 2;
+  frames: number;
+  data: Int16Array;
+};
+
 export type PlanDevice = {
   id: string;
   type: string;
@@ -15,6 +24,8 @@ export type PlanDevice = {
   curves: Curves;
   /** parameters whose curves run by ratio (Hz, times) */
   logCurves: readonly string[];
+  /** the sound of a sampler */
+  sample?: PlanSample;
 };
 export type PlanEvent = {
   /** clip and note: the same note after an edit keeps its key */

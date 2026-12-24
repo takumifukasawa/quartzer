@@ -25,6 +25,8 @@ export type ViewState = {
   /** where playback starts, ticks */
   cursor: number;
   dialog: 'start' | 'open' | 'export' | 'edits' | 'midi' | 'sounds' | null;
+  /** something that was done, but not quite as asked */
+  notice: string | null;
 };
 
 export type Store<T> = {
@@ -65,6 +67,7 @@ export const INITIAL_VIEW: ViewState = {
   zoom: 60,
   cursor: 0,
   dialog: null,
+  notice: null,
 };
 
 type Readable<T> = { get: () => T; subscribe: (listener: () => void) => () => void };

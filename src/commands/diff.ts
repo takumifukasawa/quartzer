@@ -1,3 +1,4 @@
+import { withoutSampleData } from '../project/samples.ts';
 import type { Project } from '../project/schema.ts';
 
 export type Change = {
@@ -54,7 +55,7 @@ function compare(before: unknown, after: unknown, path: string, where: Where, ou
     out.push({ kind: 'changed', ...where, path, before, after });
 }
 
-const LISTS = ['tracks', 'clips', 'devices', 'automation', 'generators'] as const;
+const LISTS = ['tracks', 'clips', 'devices', 'automation', 'generators', 'samples'] as const;
 
 function nameOf(project: Project, item: { id: string; name?: string; trackId?: string }) {
   if (item.name) return item.name;
@@ -62,7 +63,8 @@ function nameOf(project: Project, item: { id: string; name?: string; trackId?: s
 }
 
 /** What changed between two states of a project, by id. The revision itself is left out. */
-export function diffProjects(before: Project, after: Project): Change[] {
+export function diffProjects(old: Project, now: Project): Change[] {
+  const [before, after] = [withoutSampleData(old), withoutSampleData(now)];
   const out: Change[] = [];
   for (const key of ['name', 'seed', 'tempo', 'loop', 'master'] as const)
     compare(before[key], after[key], key, { entity: key }, out);

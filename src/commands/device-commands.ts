@@ -3,6 +3,7 @@ import { defaultParams, deviceDef } from '../project/params.ts';
 import { zDeviceType, zId, zParamValues } from '../project/schema.ts';
 import { CHAIN_IDS, type ChainId, CHAINS } from './chains.ts';
 import { presetParams, SYNTH_PRESET_IDS, type SynthPresetId } from './synth-presets.ts';
+import { dropUnusedSamples } from './sample-commands.ts';
 import { assign, command, CommandError, find, removeWhere } from './define.ts';
 
 export const deviceCommands = {
@@ -91,6 +92,7 @@ export const deviceCommands = {
     apply: (d, { deviceId }) => {
       find(d, 'devices', deviceId);
       removeWhere(d.devices, (x) => x.id === deviceId);
+      dropUnusedSamples(d);
       removeWhere(
         d.automation,
         (l) => l.target.kind === 'device' && l.target.deviceId === deviceId,

@@ -15,6 +15,8 @@ const byHand = (key: string) => key.startsWith(LIVE) || key.startsWith('preview/
 export type Channel = {
   update: (track: PlanTrack) => void;
   start: (event: PlanEvent, gateFrames: number) => void;
+  /** a note that began `skip` frames ago; only instruments that can start inside one */
+  chase: (event: PlanEvent, gateFrames: number, skip: number) => void;
   /** ends the held note with this key */
   release: (key: string) => void;
   /** renders the track and adds it to the output; `time` is the song time in seconds */
@@ -53,6 +55,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       const curve = curves[id];
       return curve ? curveValue(curve, time, logCurves.includes(id)) : (params[id] as number);
     };
+  let sounding = first.instrument?.sample?.id;
   let readInstrument: Read | null = null;
   let chain: { id: string; read: Read; effect: Effect }[] = [];
 
@@ -79,27 +82,40 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       }
       return [{ id: d.id, read: reader(d), effect }];
     });
+    // another recording: the old one does not belong to the notes any more
+    if (next.instrument?.sample?.id !== sounding) for (const v of voices) v.cut();
+    sounding = next.instrument?.sample?.id;
     const keys = new Set(next.events.map((e) => e.key));
     for (const v of voices) if (v.held() && !byHand(v.key) && !keys.has(v.key)) v.cut();
   };
   update(first);
 
+  const start = (event: PlanEvent, gateFrames: number, skip = 0) => {
+    const { instrument } = track;
+    if (!instrument?.enabled) return;
+    // the same note again while it is held (it was dragged later): never two at once
+    for (const v of voices) if (v.key === event.key && v.held()) v.cut();
+    const voice = INSTRUMENTS[instrument.type]?.voice(
+      sampleRate,
+      event,
+      gateFrames,
+      instrument.params,
+      instrument.sample,
+      skip,
+    );
+    if (!voice) return;
+    // what a later note had ended before the start position was never heard
+    if (voice.choke && skip) voices = voices.filter((v) => v.choke !== voice.choke);
+    else if (voice.choke) for (const v of voices) if (v.choke === voice.choke) v.cut();
+    voices.push(voice);
+  };
+
   return {
     update,
-    start: (event, gateFrames) => {
-      const { instrument } = track;
-      if (!instrument?.enabled) return;
-      // the same note again while it is held (it was dragged later): never two at once
-      for (const v of voices) if (v.key === event.key && v.held()) v.cut();
-      const voice = INSTRUMENTS[instrument.type]?.voice(
-        sampleRate,
-        event,
-        gateFrames,
-        instrument.params,
-      );
-      if (!voice) return;
-      if (voice.choke) for (const v of voices) if (v.choke === voice.choke) v.cut();
-      voices.push(voice);
+    start,
+    chase: (event, gateFrames, skip) => {
+      const type = track.instrument?.type;
+      if (type && INSTRUMENTS[type]?.chase) start(event, gateFrames, skip);
     },
     release: (key) => {
       for (const v of voices) if (v.key === key) v.gate(0);
@@ -109,11 +125,21 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       mono.fill(0);
       const { instrument } = track;
       if (instrument && readInstrument) {
-        for (const v of voices) v.render(mono, 0, n, instrument.params, readInstrument);
+        const wide = INSTRUMENTS[instrument.type]?.stereo;
+        left.fill(0);
+        right.fill(0);
+        for (const v of voices)
+          v.render(wide ? left : mono, 0, n, instrument.params, readInstrument, right);
         if (voices.some((v) => v.done())) voices = voices.filter((v) => !v.done());
-      } else voices = [];
-      left.set(mono);
-      right.set(mono);
+        if (!wide) {
+          left.set(mono);
+          right.set(mono);
+        }
+      } else {
+        voices = [];
+        left.fill(0);
+        right.fill(0);
+      }
       for (const { effect, read } of chain) effect.process(left, right, 0, n, read, fit);
 
       const { curves } = track;

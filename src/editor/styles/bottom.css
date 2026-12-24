@@ -639,3 +639,44 @@
 .vn .strip-toggles .vn-toggle-button {
   width: 32px;
 }
+
+/* the sampler's sound */
+.sample-button {
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sample-empty {
+  display: grid;
+  place-items: center;
+  color: var(--vn-text-muted);
+}
+.sample-view {
+  position: relative;
+}
+.graph .sample-rest {
+  fill: var(--vn-text-inert);
+}
+.graph .sample-wave {
+  fill: var(--vn-text);
+}
+.sample-handle {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11px;
+  margin-left: -5px;
+  cursor: ew-resize;
+  touch-action: none;
+}
+.sample-handle::before {
+  position: absolute;
+  inset: 0 5px;
+  width: 1px;
+  background: var(--vn-accent);
+  content: '';
+}
+.sample-handle[data-handle='loopStart']::before {
+  background: var(--vn-text-muted);
+}

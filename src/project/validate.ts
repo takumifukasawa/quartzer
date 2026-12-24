@@ -1,6 +1,7 @@
 import type { z } from 'zod';
 import { deviceDef, type ParamDef, paramDef, paramProblem, TRACK_PARAMS } from './params.ts';
 import type { Problem, Result } from './problems.ts';
+import { sampleDataProblem, samplesProblems } from './samples.ts';
 import {
   type AutomationTarget,
   type Clip,
@@ -56,6 +57,8 @@ export function integrityProblems(p: Project): Problem[] {
   unique(p.devices, 'devices');
   unique(p.automation, 'automation');
   unique(p.generators, 'generators');
+  unique(p.samples, 'samples');
+  out.push(...samplesProblems(p));
 
   const tracks = new Set(p.tracks.map((t) => t.id));
   const clips = new Map(p.clips.map((c) => [c.id, c]));
@@ -191,6 +194,8 @@ export const MIGRATIONS: Readonly<Record<number, Migration>> = {
     };
     return Array.isArray(data.devices) ? { ...data, devices: data.devices.map(add) } : data;
   },
+  // recorded sounds
+  2: (data) => ({ samples: [], ...data }),
 };
 
 export function migrate(
@@ -235,7 +240,15 @@ export function parseProject(text: string): Result<Project> {
     return { ok: false, problems: [{ code: 'invalid-json', message: String(e) }] };
   }
   const migrated = migrate(data);
-  return migrated.ok ? validateProject(migrated.value) : migrated;
+  const checked = migrated.ok ? validateProject(migrated.value) : migrated;
+  if (!checked.ok) return checked;
+  const problems = checked.value.samples.flatMap((s, i): Problem[] => {
+    const message = sampleDataProblem(s);
+    return message
+      ? [{ code: 'invalid-shape', path: `samples.${i}.data`, targetId: s.id, message }]
+      : [];
+  });
+  return problems.length ? { ok: false, problems } : checked;
 }
 
 export const serializeProject = (p: Project): string => `${JSON.stringify(p, null, 2)}\n`;

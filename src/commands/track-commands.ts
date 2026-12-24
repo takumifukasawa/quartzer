@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defaultParams } from '../project/params.ts';
 import { TRACK_COLORS, zId, zName, zTrack } from '../project/schema.ts';
+import { dropUnusedSamples } from './sample-commands.ts';
 import { assign, command, find, removeWhere } from './define.ts';
 
 const fields = zTrack.omit({ id: true }).partial();
@@ -11,7 +12,7 @@ export const trackCommands = {
     args: fields.extend({
       id: zId.optional(),
       name: zName,
-      instrument: z.enum(['synth', 'drums']).optional().describe('Default: synth'),
+      instrument: z.enum(['synth', 'drums', 'sampler']).optional().describe('Default: synth'),
       instrumentId: zId.optional().describe('Id for the instrument'),
     }),
     apply: (d, { id, instrument = 'synth', instrumentId, ...given }, ctx) => {
@@ -60,6 +61,7 @@ export const trackCommands = {
       removeWhere(d.tracks, (t) => t.id === trackId);
       removeWhere(d.clips, (c) => c.trackId === trackId);
       removeWhere(d.devices, (x) => x.trackId === trackId);
+      dropUnusedSamples(d);
       removeWhere(d.automation, (l) => l.trackId === trackId);
       removeWhere(d.generators, (g) =>
         g.type === 'variation' ? g.trackId === trackId : clips.has(g.clipId),

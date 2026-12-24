@@ -58,6 +58,7 @@ export function createProject(template: Template, id: string, seed: number): Pro
     devices: [],
     automation: [],
     generators: [],
+    samples: [],
   };
   const commands = COMMANDS_OF[template];
   if (!commands.length) return base;

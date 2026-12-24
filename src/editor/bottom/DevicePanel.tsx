@@ -16,6 +16,7 @@ import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index
 import { graphOf } from './device-curves.ts';
 import { DrumPads } from './DrumPads.tsx';
 import { DeviceGraph } from './DeviceGraph.tsx';
+import { SampleButton, SampleView } from './SampleView.tsx';
 import { SoundMenu } from './SoundMenu.tsx';
 
 /** A useful first range around the value: a quarter of the parameter's range to each side. */
@@ -163,6 +164,7 @@ export function DevicePanel({ trackId }: { trackId: string }) {
             data-off={!d.enabled || undefined}
             aria-label={def.label}
             data-testid={`device-${d.id}`}
+            data-sampler={d.type === 'sampler' ? d.id : undefined}
           >
             <header>
               <Toggle
@@ -175,7 +177,11 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                 {Icons.power}
               </Toggle>
               <h3 title={def.description}>{def.label}</h3>
-              {def.role === 'instrument' && <SoundMenu device={d} />}
+              {d.type === 'sampler' ? (
+                <SampleButton device={d} />
+              ) : (
+                def.role === 'instrument' && <SoundMenu device={d} />
+              )}
               <span className="spacer" />
               {index >= 0 && (
                 <>
@@ -229,7 +235,11 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                       {g.label && <h4>{g.label}</h4>}
                       {g.params.filter(isChoice).map(cell)}
                     </div>
-                    {graph && <DeviceGraph device={d} graph={graph} />}
+                    {graph === 'sample' ? (
+                      <SampleView device={d} />
+                    ) : (
+                      graph && <DeviceGraph device={d} graph={graph} />
+                    )}
                     <div className="params">{knobs.map(cell)}</div>
                   </div>
                 );

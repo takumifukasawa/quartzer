@@ -63,6 +63,8 @@ type Transport = {
   laps: number;
   /** playback began at the start of the loop */
   whole: boolean;
+  /** notes that are already under way at the start position are still to be started */
+  joining: boolean;
 };
 
 const FADE_SECONDS = 0.01;
@@ -134,6 +136,7 @@ export function createEngine(sampleRate: number): Engine {
       lead: Math.round((o.countIn ?? 0) * framesPerBeat(plan.bpm, sampleRate)),
       laps: 0,
       whole: !!o.loop && toFrame(o.from) === toFrame(o.loop.start),
+      joining: true,
     };
     frame = toFrame(o.from);
     buildTimeline();
@@ -193,6 +196,14 @@ export function createEngine(sampleRate: number): Engine {
       channel.start(event, Math.min(frames, limit - frame));
       started += 1;
       next += 1;
+    }
+  };
+
+  /** a recording is heard from the middle when playback starts there */
+  const join = (limit: number) => {
+    for (const { frame: from, frames, event, channel } of timeline) {
+      if (from >= frame) break;
+      channel.chase(event, Math.min(from + frames, limit) - frame, frame - from);
     }
   };
 
@@ -291,6 +302,8 @@ export function createEngine(sampleRate: number): Engine {
           const limit = looping ? loop.end : transport.end;
           if (!looping && frame >= transport.end) transport = null;
           else {
+            if (transport.joining) join(limit);
+            transport.joining = false;
             startDue(limit);
             const upcoming = timeline[next]?.frame ?? Infinity;
             size = Math.min(size, limit - frame, upcoming - frame);
