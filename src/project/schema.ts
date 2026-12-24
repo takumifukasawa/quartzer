@@ -179,6 +179,11 @@ export const SCALES = {
 export type ScaleName = keyof typeof SCALES;
 const SCALE_NAMES = Object.keys(SCALES) as [ScaleName, ...ScaleName[]];
 
+/** A copied rule draws the random numbers of its original, so the copy sounds the same. */
+export const zStream = zId.describe(
+  'Id of the generator whose random numbers are used, set on copies; without it the own id',
+);
+
 export const patternRules = {
   scale: z.enum(SCALE_NAMES).describe('Scale the pitches come from'),
   root: zPitch.describe('Lowest pitch and root of the scale'),
@@ -200,6 +205,7 @@ export const zPattern = z.strictObject({
   clipId: zId,
   enabled: z.boolean(),
   seed: zSeed,
+  stream: zStream.optional(),
   ...patternRules,
 });
 export type PatternGenerator = z.infer<typeof zPattern>;
@@ -218,6 +224,7 @@ export const zHumanize = z.strictObject({
   clipId: zId,
   enabled: z.boolean(),
   seed: zSeed,
+  stream: zStream.optional(),
   ...humanizeRules,
 });
 export type HumanizeGenerator = z.infer<typeof zHumanize>;

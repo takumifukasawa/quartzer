@@ -93,8 +93,7 @@ test('a cut clip comes back with its rules, removed steps and the same notes', (
   expect(pasted).toMatchObject({ trackId: 'lead', start: 3840 * 4 });
   const after = session.get().project;
   expect(clipGenerators(after, pasted.id).pattern).toMatchObject({ excluded: [2], seed: 7 });
-  const pitches = (notes: readonly { pitch: number }[]) => notes.map((n) => n.pitch);
-  expect(pitches(resolveClipNotes(after, pasted))).toEqual(pitches(before));
+  expect(resolveClipNotes(after, pasted)).toEqual(before);
 
   // a second copy next to the first gets its own rules and a free place
   board.paste();
@@ -102,4 +101,5 @@ test('a cut clip comes back with its rules, removed steps and the same notes', (
   expect(second.id).not.toBe(pasted.id);
   expect(second.start).toBe(pasted.start + pasted.duration);
   expect(session.get().project.generators).toHaveLength(4);
+  expect(resolveClipNotes(session.get().project, second)).toEqual(resolveClipNotes(after, pasted));
 });

@@ -56,7 +56,7 @@ export const clipCommands = {
   }),
   'clip.duplicate': command({
     description:
-      'Copy a clip with its notes and rules. Without a start the copy follows the original.',
+      'Copy a clip with its notes and rules; it sounds the same. Without a start the copy follows the original.',
     args: z.strictObject({
       clipId: zId,
       id: zId.optional(),
@@ -83,9 +83,16 @@ export const clipCommands = {
           ...pattern,
           excluded: [...pattern.excluded],
           id: ctx.newId('gen'),
+          stream: pattern.stream ?? pattern.id,
           clipId: id,
         });
-      if (humanize) d.generators.push({ ...humanize, id: ctx.newId('gen'), clipId: id });
+      if (humanize)
+        d.generators.push({
+          ...humanize,
+          id: ctx.newId('gen'),
+          stream: humanize.stream ?? humanize.id,
+          clipId: id,
+        });
     },
   }),
   'clip.remove': command({

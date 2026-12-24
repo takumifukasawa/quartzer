@@ -10,6 +10,7 @@ import {
   zId,
   zName,
   zSeed,
+  zStream,
   zVariationItem,
 } from '../project/schema.ts';
 import { assign, command, CommandError, find, type ProjectDraft, removeWhere } from './define.ts';
@@ -129,10 +130,12 @@ export const generatorCommands = {
   }),
   'pattern.add': command({
     description: 'Add a rule that writes notes from a scale into a clip in ticks.',
-    args: z
-      .strictObject(patternRules)
-      .partial()
-      .extend({ id: zId.optional(), clipId: zId, seed: zSeed.optional() }),
+    args: z.strictObject(patternRules).partial().extend({
+      id: zId.optional(),
+      clipId: zId,
+      seed: zSeed.optional(),
+      stream: zStream.optional(),
+    }),
     apply: (d, { id, clipId, ...given }, ctx) => {
       const g: PatternGenerator = {
         id: ctx.newId('gen', id),
@@ -157,10 +160,12 @@ export const generatorCommands = {
   }),
   'humanize.add': command({
     description: 'Add a rule that shapes velocity and timing of the notes of a clip in ticks.',
-    args: z
-      .strictObject(humanizeRules)
-      .partial()
-      .extend({ id: zId.optional(), clipId: zId, seed: zSeed.optional() }),
+    args: z.strictObject(humanizeRules).partial().extend({
+      id: zId.optional(),
+      clipId: zId,
+      seed: zSeed.optional(),
+      stream: zStream.optional(),
+    }),
     apply: (d, { id, clipId, ...given }, ctx) => {
       const g: HumanizeGenerator = {
         id: ctx.newId('gen', id),

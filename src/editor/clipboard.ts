@@ -1,12 +1,12 @@
 import type { Command } from '../commands/batch.ts';
-import { patternNoteId } from '../procedural/pattern.ts';
 import { type ClipGenerators, clipGenerators, resolveClipNotes } from '../procedural/resolve.ts';
 import {
   type Clip,
+  type HumanizeGenerator,
   humanizeRules,
   type Note,
+  type PatternGenerator,
   patternRules,
-  type Project,
   type TimeBase,
 } from '../project/schema.ts';
 import { secondsToTicks, ticksToSeconds } from '../project/time.ts';
@@ -48,43 +48,33 @@ function placeNotes(held: Held & { kind: 'notes' }, clip: Clip, at: number): Omi
 
 const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]): Pick<T, K> =>
   Object.fromEntries(keys.map((k) => [k, from[k]])) as Pick<T, K>;
-const PATTERN_KEYS = [
-  'seed',
-  ...(Object.keys(patternRules) as (keyof typeof patternRules)[]),
-] as const;
-const HUMANIZE_KEYS = [
-  'seed',
-  ...(Object.keys(humanizeRules) as (keyof typeof humanizeRules)[]),
-] as const;
+const PATTERN_KEYS = Object.keys(patternRules) as (keyof typeof patternRules)[];
+const HUMANIZE_KEYS = Object.keys(humanizeRules) as (keyof typeof humanizeRules)[];
 
 /** A clip as it was copied, with its rules; the original may be gone by now. */
 function clipCommands(
-  project: Project,
   { clip, rules: { pattern, humanize } }: Held & { kind: 'clip' },
   to: { id: string; trackId: string; start: number },
 ): Command[] {
   const { id: clipId } = to;
   const content = pick(clip, ['name', 'timeBase', 'duration', 'notes']);
   const commands: Command[] = [{ op: 'clip.add', ...content, ...to }];
-  // under its old id a rule makes the same notes again; that id is free after a cut
-  const ruleId = (old: string) =>
-    project.generators.some((g) => g.id === old) ? `gen_${crypto.randomUUID()}` : old;
-  if (pattern) {
-    const id = ruleId(pattern.id);
-    commands.push({ op: 'pattern.add', ...pick(pattern, PATTERN_KEYS), id, clipId });
-    // a stored note already stands in for its step, and removing it would lose it
-    const stored = new Set(clip.notes.map((n) => n.id));
-    const noteIds = pattern.excluded.map(patternNoteId).filter((step) => !stored.has(step));
-    if (noteIds.length) commands.push({ op: 'note.remove', clipId, noteIds });
-    if (!pattern.enabled)
-      commands.push({ op: 'generator.update', generatorId: id, enabled: false });
-  }
-  if (humanize) {
-    const id = ruleId(humanize.id);
-    commands.push({ op: 'humanize.add', ...pick(humanize, HUMANIZE_KEYS), id, clipId });
-    if (!humanize.enabled)
-      commands.push({ op: 'generator.update', generatorId: id, enabled: false });
-  }
+  /** the fields every rule has, under a new id and with the random numbers of the original */
+  const common = (g: PatternGenerator | HumanizeGenerator) => ({
+    id: `gen_${crypto.randomUUID()}`,
+    clipId,
+    seed: g.seed,
+    stream: g.stream ?? g.id,
+  });
+  const add = (g: PatternGenerator | HumanizeGenerator, command: Command & { id: string }) => {
+    commands.push(command);
+    if (!g.enabled)
+      commands.push({ op: 'generator.update', generatorId: command.id, enabled: false });
+  };
+  if (pattern)
+    add(pattern, { op: 'pattern.add', ...pick(pattern, PATTERN_KEYS), ...common(pattern) });
+  if (humanize)
+    add(humanize, { op: 'humanize.add', ...pick(humanize, HUMANIZE_KEYS), ...common(humanize) });
   return commands;
 }
 
@@ -151,7 +141,7 @@ export function createClipboard(session: Session, view: Store<ViewState>): Clipb
     if (!trackId) return false;
     const id = `clp_${crypto.randomUUID()}`;
     const start = freeStart(project, trackId, cursor);
-    if (session.run('Paste clip', clipCommands(project, from, { id, trackId, start })))
+    if (session.run('Paste clip', clipCommands(from, { id, trackId, start })))
       view.set({ clipId: id, noteIds: [] });
     return true;
   };

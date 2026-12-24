@@ -14,7 +14,7 @@ export function humanizeNotes(
   if (!g.enabled) return [...notes];
   return notes.map((n) => {
     if (n.locked) return n;
-    const next = createStream(projectSeed, g.id, g.seed, 'humanize', n.id);
+    const next = createStream(projectSeed, g.stream ?? g.id, g.seed, 'humanize', n.id);
     const velocityOffset = Math.round((next() * 2 - 1) * g.velocity);
     const timingOffset = Math.round((next() * 2 - 1) * g.timing);
     const sixteenth = Math.round(n.start / TICKS_PER_SIXTEENTH);
