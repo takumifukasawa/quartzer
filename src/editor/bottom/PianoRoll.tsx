@@ -26,7 +26,7 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const { session, view, player } = useApp();
   const project = useProject();
   const v = useView((x) => x);
-  const [draw, setDraw] = useState(false);
+  const { draw } = v;
   const [box, setBox] = useState<Box | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const area = useRef<HTMLDivElement>(null);
@@ -210,14 +210,7 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const start = clipStartSeconds(project, clip);
   return (
     <div className="piano" data-color={project.tracks.find((t) => t.id === clip.trackId)?.color}>
-      <PianoTools
-        clip={clip}
-        notes={notes}
-        draw={draw}
-        onDraw={setDraw}
-        zoom={zoom.zoom}
-        onZoom={zoom.zoomTo}
-      />
+      <PianoTools clip={clip} notes={notes} zoom={zoom.zoom} onZoom={zoom.zoomTo} />
       <PianoNavigator duration={clip.duration} zoom={zoom} scroller={scroller} keysWidth={KEYS} />
       <div className="piano-scroll" ref={scroller}>
         <PianoRuler clip={clip} grid={grid} zoom={zoom} scroller={scroller} keysWidth={KEYS} />

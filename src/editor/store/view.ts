@@ -6,6 +6,8 @@ export type ViewState = {
   clipId: string | null;
   noteIds: readonly string[];
   tab: BottomTab;
+  /** one click in the piano roll adds a note */
+  draw: boolean;
   /** how times are written and gridded; the project does not change */
   time: 'bars' | 'seconds';
   /** grid in ticks (bars) or seconds; 0 is off */
@@ -45,6 +47,7 @@ export const INITIAL_VIEW: ViewState = {
   clipId: null,
   noteIds: [],
   tab: 'devices',
+  draw: false,
   time: 'bars',
   snapTicks: 240,
   snapSeconds: 0.01,

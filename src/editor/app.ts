@@ -9,6 +9,7 @@ import { clipDurationSeconds, clipStartSeconds, projectEndSeconds } from '../pro
 import type { Project } from '../project/schema.ts';
 import { secondsToTicks, ticksToSeconds } from '../project/time.ts';
 import { serializeProject } from '../project/validate.ts';
+import { type Clipboard, createClipboard } from './clipboard.ts';
 import { type Autosave, createAutosave } from './store/autosave.ts';
 import { createFileLink, type FileLink } from './store/file-link.ts';
 import { createSession, type Session } from './store/session.ts';
@@ -24,6 +25,7 @@ export type App = {
   /** the project's file on disk, where the platform has such files */
   file: FileLink | null;
   view: Store<ViewState>;
+  clipboard: Clipboard;
   player: Player;
   render: Renderer;
   togglePlay: () => void;
@@ -51,6 +53,7 @@ export function createApp(platform: Platform, initial: Project): App {
   const autosave = createAutosave(session, platform);
   const file = platform.files ? createFileLink(session, platform.files) : null;
   const view = createStore<ViewState>(INITIAL_VIEW);
+  const clipboard = createClipboard(session, view);
   const player = createPlayer();
   const render = createRenderer();
   let playing: Playing = { kind: 'project' };
@@ -122,6 +125,7 @@ export function createApp(platform: Platform, initial: Project): App {
     autosave,
     file,
     view,
+    clipboard,
     player,
     render,
     togglePlay: () => {

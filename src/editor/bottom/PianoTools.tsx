@@ -12,8 +12,6 @@ import { PIANO_ZOOM } from './piano-zoom.ts';
 export function PianoTools(p: {
   clip: Clip;
   notes: readonly Note[];
-  draw: boolean;
-  onDraw: (v: boolean) => void;
   zoom: number;
   onZoom: (v: number) => void;
 }) {
@@ -136,7 +134,11 @@ export function PianoTools(p: {
       >
         {allLocked ? Icons.lock : Icons.unlock}
       </Toggle>
-      <Toggle label="Draw notes with one click (B)" value={p.draw} onChange={p.onDraw}>
+      <Toggle
+        label="Draw notes with one click (B)"
+        value={v.draw}
+        onChange={(draw) => view.set({ draw })}
+      >
         {Icons.pencil}
       </Toggle>
       <Select
