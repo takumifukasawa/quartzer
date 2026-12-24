@@ -66,6 +66,13 @@ export function Arrange() {
   );
   useWheelZoom(scroller, (factor, clientX) => zoomAt(view.get().zoom * factor, clientX));
 
+  const addTrack = (instrument: 'synth' | 'drums', name: string) => {
+    const before = new Set(project.tracks.map((t) => t.id));
+    session.run('Add track', [{ op: 'track.add', name, instrument }]);
+    const added = session.current().tracks.find((t) => !before.has(t.id));
+    if (added) view.set({ trackId: added.id, clipId: null, noteIds: [] });
+  };
+
   const addClip = (trackId: string, at: number) => {
     const bars = view.get().time === 'bars';
     const start = freeStart(project, trackId, at);
@@ -152,17 +159,11 @@ export function Arrange() {
   return (
     <section className="arrange" aria-label="Arrangement">
       <div className="arrange-tools">
-        <Button
-          onClick={() => {
-            const before = new Set(project.tracks.map((t) => t.id));
-            session.run('Add track', [
-              { op: 'track.add', name: `Track ${project.tracks.length + 1}` },
-            ]);
-            const added = session.current().tracks.find((t) => !before.has(t.id));
-            if (added) view.set({ trackId: added.id, clipId: null, noteIds: [] });
-          }}
-        >
+        <Button onClick={() => addTrack('synth', `Track ${project.tracks.length + 1}`)}>
           Add track
+        </Button>
+        <Button tip="Add a track with a drum kit on it" onClick={() => addTrack('drums', 'Drums')}>
+          Add drums
         </Button>
         <Button
           disabled={!v.trackId}

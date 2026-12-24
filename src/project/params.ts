@@ -1,4 +1,5 @@
 import { DISTORTION } from './devices/distortion.ts';
+import { DRUMS } from './devices/drums.ts';
 import { DYNAMICS } from './devices/dynamics.ts';
 import { MODULATION } from './devices/modulation.ts';
 import { PITCH } from './devices/pitch.ts';
@@ -149,6 +150,7 @@ export const DEVICES = {
       filterTime: seconds('Time', 'Time of the filter envelope', 0.001, 5, 0.2),
     },
   },
+  ...DRUMS,
   filter: {
     role: 'effect',
     category: 'Filter & EQ',

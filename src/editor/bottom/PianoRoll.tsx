@@ -7,7 +7,7 @@ import { useApp, useProject, useView } from '../app.ts';
 import { type DragMove, startDrag } from '../kit/drag.ts';
 import { Playhead } from '../Playhead.tsx';
 import { snapClipTime } from '../timeline.ts';
-import { editNotes, isBlackKey, pitchName } from './note-edits.ts';
+import { editNotes, isBlackKey, keyName, pitchName } from './note-edits.ts';
 import { pianoGrid, pianoGridStyle } from './piano-grid.ts';
 import { usePianoZoom } from './piano-zoom.ts';
 import { PianoNavigator, PianoRuler } from './PianoRuler.tsx';
@@ -18,6 +18,7 @@ const ROW = 14;
 const KEYS = 52;
 const EDGE = 6;
 const PITCHES = Array.from({ length: 128 }, (_, i) => 127 - i);
+const KICK = 36;
 const DEFAULT_VELOCITY = 100;
 
 type Box = { left: number; top: number; width: number; height: number };
@@ -38,6 +39,8 @@ export function PianoRoll({ clip }: { clip: Clip }) {
   const seconds = clip.timeBase === 'seconds';
   const zoom = usePianoZoom(scroller, clip.duration, KEYS);
   const { scale } = zoom;
+  const nameOf = useMemo(() => keyName(project, clip.trackId), [project, clip.trackId]);
+  const drums = nameOf(KICK) !== pitchName(KICK);
   const width = clip.duration * scale;
   const grid = pianoGrid(clip.timeBase, scale, seconds ? v.snapSeconds : v.snapTicks);
   const shortest = seconds ? 0.001 : 10;
@@ -48,10 +51,14 @@ export function PianoRoll({ clip }: { clip: Clip }) {
     const el = scroller.current;
     if (!el) return;
     const pitches = first.map((n) => n.pitch);
-    const middle = pitches.length ? (Math.min(...pitches) + Math.max(...pitches)) / 2 : 62;
+    const middle = pitches.length
+      ? (Math.min(...pitches) + Math.max(...pitches)) / 2
+      : drums
+        ? 43
+        : 62;
     el.scrollTop = (127 - middle) * ROW - (el.clientHeight - 68) / 2;
     el.scrollLeft = 0;
-  }, [first]);
+  }, [first, drums]);
 
   const at = (clientX: number, clientY: number) => {
     const r = (area.current as HTMLElement).getBoundingClientRect();
@@ -222,10 +229,11 @@ export function PianoRoll({ clip }: { clip: Clip }) {
                 type="button"
                 tabIndex={-1}
                 data-black={isBlackKey(p) || undefined}
-                aria-label={pitchName(p)}
+                data-silent={(drums && nameOf(p) === pitchName(p)) || undefined}
+                aria-label={drums ? `${nameOf(p)}, ${pitchName(p)}` : pitchName(p)}
                 onPointerDown={() => audition(p)}
               >
-                {p % 12 === 0 ? pitchName(p) : ''}
+                {drums || p % 12 === 0 ? nameOf(p) : ''}
               </button>
             ))}
           </div>
@@ -252,9 +260,9 @@ export function PianoRoll({ clip }: { clip: Clip }) {
                   height: ROW - 1,
                   opacity: 0.45 + (n.velocity / 127) * 0.55,
                 }}
-                title={`${pitchName(n.pitch)}, velocity ${n.velocity}${n.locked ? ', locked' : ''}`}
+                title={`${nameOf(n.pitch)}, velocity ${n.velocity}${n.locked ? ', locked' : ''}`}
               >
-                {n.duration * scale > 28 && pitchName(n.pitch)}
+                {n.duration * scale > 28 && nameOf(n.pitch)}
               </div>
             ))}
             {box && <div className="select-box" style={box} />}

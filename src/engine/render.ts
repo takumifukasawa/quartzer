@@ -1,7 +1,7 @@
 import { createEngine } from './core/engine.ts';
 import { EFFECTS } from './core/effects.ts';
+import { INSTRUMENTS } from './core/instruments.ts';
 import type { Plan } from './core/plan.ts';
-import { synthTail } from './core/synth.ts';
 
 export type RenderMode = 'one-shot' | 'loop';
 export type RenderRequest = {
@@ -31,7 +31,9 @@ export function tailSeconds(plan: Plan, trackIds?: readonly string[]): number {
   let longest = 0;
   for (const t of plan.tracks) {
     if (trackIds && !trackIds.includes(t.id)) continue;
-    let tail = t.instrument ? synthTail(t.instrument.params) : 0;
+    let tail = t.instrument
+      ? (INSTRUMENTS[t.instrument.type]?.tail(t.instrument.params, t.events) ?? 0)
+      : 0;
     for (const e of t.effects) if (e.enabled) tail += EFFECTS[e.type]?.tail(e.params) ?? 0;
     longest = Math.max(longest, tail);
   }

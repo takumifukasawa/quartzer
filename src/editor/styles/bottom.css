@@ -166,6 +166,13 @@
 .keys button[data-black] {
   background: var(--q-key-black);
 }
+.keys button[data-silent] {
+  color: transparent;
+  opacity: 0.45;
+}
+.keys button[data-black]:not([data-silent]) {
+  color: var(--vn-text);
+}
 .keys button:active {
   background: var(--vn-accent);
 }
@@ -291,6 +298,51 @@
 }
 .velocity-bar[data-selected] i {
   background: #fff;
+}
+
+/* drums: the pads choose the sound whose knobs are shown */
+.drum-pads {
+  display: grid;
+  grid-template-columns: repeat(4, 58px);
+  grid-template-rows: 18px;
+  grid-auto-rows: 38px;
+  gap: 3px;
+  align-content: start;
+  padding: 6px;
+  border-right: 1px solid var(--q-rule);
+}
+.drum-pads > .drum-kit {
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px;
+  height: 18px;
+}
+.drum-pads button.drum-pad {
+  padding: 3px 4px;
+  border: 0;
+  background: var(--vn-control);
+  color: var(--vn-text-muted);
+  font-size: 10px;
+  line-height: 12px;
+  text-align: left;
+  vertical-align: top;
+}
+.drum-pads button.drum-pad:hover {
+  color: var(--vn-text);
+}
+.drum-pads button.drum-pad:active {
+  background: var(--vn-accent);
+  color: #000;
+}
+.drum-pads button.drum-pad[aria-pressed='true'] {
+  color: var(--vn-text);
+  box-shadow: inset 0 0 0 1px var(--vn-text);
+}
+.drum-pads button.drum-pad small {
+  display: block;
+  color: var(--vn-text-inert);
+  font-family: var(--q-mono);
 }
 
 /* titles are printed on the case */

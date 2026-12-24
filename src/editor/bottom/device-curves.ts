@@ -1,15 +1,25 @@
 import type { FilterType } from '../../engine/dsp/filter.ts';
 import { dbToGain } from '../../engine/dsp/math.ts';
 import { type Wave, waveSample } from '../../engine/dsp/oscillator.ts';
+import { DRUM_PIECES, drumParam, type DrumPiece } from '../../project/devices/drums.ts';
 import { type NumberParam, paramDef } from '../../project/params.ts';
 import type { Device } from '../../project/schema.ts';
 import { toPosition } from '../kit/scale.ts';
 import { FILTER_RANGE, filterDb, type Point, sampled } from './curve-tools.ts';
+import { drumCurve } from './drum-curves.ts';
 import { EFFECT_CURVES } from './effect-curves.ts';
 
 /** What a group of parameters shows; every effect has the graph of its own name. */
 export type GraphId =
-  'wave' | 'amp' | 'pitch' | 'filter' | 'drive' | 'delay' | 'reverb' | keyof typeof EFFECT_CURVES;
+  | 'wave'
+  | 'amp'
+  | 'pitch'
+  | 'filter'
+  | 'drive'
+  | 'delay'
+  | 'reverb'
+  | `drum-${DrumPiece}`
+  | keyof typeof EFFECT_CURVES;
 
 /** two cycles; noise takes over from the wave as it is mixed in */
 function wave(d: Device): Point[] {
@@ -110,6 +120,9 @@ const CURVES: Record<GraphId, (d: Device) => Point[]> = {
   delay,
   reverb,
   ...EFFECT_CURVES,
+  ...(Object.fromEntries(
+    DRUM_PIECES.map(({ id }) => [`drum-${id}`, (d: Device) => drumCurve(d, id)]),
+  ) as Record<`drum-${DrumPiece}`, (d: Device) => Point[]>),
 };
 export const deviceCurve = (id: GraphId, d: Device): Point[] => CURVES[id](d);
 
@@ -117,6 +130,10 @@ export const deviceCurve = (id: GraphId, d: Device): Point[] => CURVES[id](d);
 export function graphOf(device: Device, firstParam: string): GraphId | null {
   // the auto filter has the parameters of the filter, and its graph can be dragged the same way
   if (device.type === 'autofilter') return 'filter';
+  if (device.type === 'drums') {
+    const piece = DRUM_PIECES.find((p) => firstParam === drumParam(p.id, 'Tune'));
+    return piece ? `drum-${piece.id}` : null;
+  }
   if (device.type !== 'synth') return device.type;
   const graphs: Record<string, GraphId> = {
     wave: 'wave',

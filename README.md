@@ -38,6 +38,12 @@ npm run desktop      # ビルドして Electron で開く（初回は Electron �
 5. **Devices** の **Add device** でエフェクトを足し、**Automation** でダブルクリックして点を置く。**Mixer** で音量、パン、Mute、Solo。
 6. **Export** → **Loop range** → **Seamless loop**。**Stems** を選ぶとトラックごとの WAV になる。**Play seam** で末尾と先頭のつなぎ目を聴く。
 
+### ドラム
+
+**Loop** の Drums トラックか、アレンジの上の **Add drums** で足したトラックには、合成で鳴らすドラムのキットが付く。ピアノロールの鍵盤に音の名前が出る（C2 Kick、D2 Snare、D♯2 Clap、F♯2 Closed hat、A♯2 Open hat など。General MIDI の配置）。名前の無い鍵盤は鳴らない。ノートの長さは音に影響せず、Closed hat は鳴っている Open hat を止める。
+
+**Devices** タブの **Kit** で 808、909、Acoustic、Lo-fi、Console を切り替える。パッドを押すと音が鳴り、その音の高さ、長さ、明るさ、音量のノブが出る。ノブはキットからの差なので、キットを替えても残る。既存のトラックは **Add device** → **Drums** でシンセと入れ替えられる。
+
 ノブとフェーダーは上下のドラッグ、数値は左右のドラッグかクリックして入力。どれもダブルクリックで初期値。主なキー: Space 再生/停止、Cmd+Z / Shift+Cmd+Z、Delete、Cmd+D 複製、Cmd+C / X / V、B ピアノロールの鉛筆、Cmd+A ノートを全選択、矢印でノート移動、Cmd+S で JSON 保存。グリッドへの吸着は Cmd を押している間だけ外れる。
 
 コピーとカットの対象は、ピアノロールでノートを選んでいればノート、そうでなければクリップになる。貼る位置は再生の開始位置（目盛りをクリックして決める）。ノートは選択中のクリップに入り、開始位置がクリップの外なら先頭に入る。続けて貼ると後ろに並ぶ。クリップは選択中のトラックに入り、開始位置にほかのクリップがあればその後ろに入る。
@@ -93,7 +99,7 @@ npm run quartzer -- render song.quartzer.json --range loop # 長さ、ピーク�
 ## 実装済み
 
 - トラック、クリップ（小節 / 秒）、ピアノロール、ベロシティ、クリップ複製、ループ、Mute / Solo、ミキサー、オートメーション
-- 8 ボイスのシンセ、Filter / Drive / Delay / Reverb
+- シンセ、合成のドラム（13 音、5 キット）、Filter / Drive / Delay / Reverb
 - 規則による生成: 4 候補（Seed、範囲、固定、採用、保存）、パターン、ヒューマナイズ、Bake
 - WAV（16 / 24 bit、48 / 44.1 kHz、ミックス / ステム / クリップ / 候補一括）。書き出し結果の波形、長さ、ピーク、無音、クリップの検出
 - 自動保存（IndexedDB）、JSON の保存と読み込み、別タブや別ファイルとの競合表示、Undo / Redo

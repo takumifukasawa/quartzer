@@ -2,7 +2,8 @@ import { dbToGain } from '../dsp/math.ts';
 import { curveValue } from './curve.ts';
 import { type Effect, EFFECTS, type Fit, type Read } from './effects.ts';
 import type { PlanDevice, PlanEvent, PlanTrack } from './plan.ts';
-import { createVoice, type Voice } from './synth.ts';
+import { INSTRUMENTS } from './instruments.ts';
+import type { Voice } from './synth.ts';
 
 /** the longest stretch rendered with one set of parameter values */
 export const BLOCK = 32;
@@ -51,6 +52,8 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
   let chain: { id: string; read: Read; effect: Effect }[] = [];
 
   const update = (next: PlanTrack) => {
+    // a voice reads the parameters of its own kind of instrument
+    if (next.instrument?.type !== track.instrument?.type) voices = [];
     track = next;
     readInstrument = next.instrument && reader(next.instrument);
     const ids = new Set(next.effects.map((d) => d.id));
@@ -84,7 +87,15 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       if (!instrument?.enabled) return;
       // the same note again while it is held (it was dragged later): never two at once
       for (const v of voices) if (v.key === event.key && v.held()) v.cut();
-      voices.push(createVoice(sampleRate, event, gateFrames, instrument.params));
+      const voice = INSTRUMENTS[instrument.type]?.voice(
+        sampleRate,
+        event,
+        gateFrames,
+        instrument.params,
+      );
+      if (!voice) return;
+      if (voice.choke) for (const v of voices) if (v.choke === voice.choke) v.cut();
+      voices.push(voice);
     },
     mixInto: (l, r, at, n, now, audible, fit) => {
       time = now;

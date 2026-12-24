@@ -2,6 +2,8 @@
 export type NumberParam = {
   kind: 'number';
   label: string;
+  /** the label under a title that already says the rest */
+  short?: string;
   /** what the parameter does, for the command catalogue and tooltips */
   description: string;
   unit: string;

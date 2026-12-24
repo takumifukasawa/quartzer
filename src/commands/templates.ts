@@ -28,7 +28,7 @@ const COMMANDS_OF: Record<Template, Command[]> = {
   loop: [
     { op: 'track.add', id: 'lead', name: 'Lead', instrumentId: 'lead-synth' },
     { op: 'track.add', id: 'bass', name: 'Bass', instrumentId: 'bass-synth' },
-    { op: 'track.add', id: 'drums', name: 'Drums', instrumentId: 'drums-synth' },
+    { op: 'track.add', id: 'drums', name: 'Drums', instrument: 'drums', instrumentId: 'drums-kit' },
     ...(['lead', 'bass', 'drums'] as const).map((id): Command => ({
       op: 'clip.add',
       id: `${id}-1`,

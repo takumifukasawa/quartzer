@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import type { Command } from '../../commands/batch.ts';
 import { CHAIN_IDS, type ChainId, CHAINS } from '../../commands/chains.ts';
+import { DRUM_PIECES, type DrumPiece } from '../../project/devices/drums.ts';
 import {
   DEVICE_TYPES,
   deviceDef,
@@ -11,6 +13,7 @@ import type { Device, VariationGenerator } from '../../project/schema.ts';
 import { randomSeed, useApp, useProject } from '../app.ts';
 import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index.tsx';
 import { graphOf } from './device-curves.ts';
+import { DrumPads } from './DrumPads.tsx';
 import { DeviceGraph } from './DeviceGraph.tsx';
 
 /** A useful first range around the value: a quarter of the parameter's range to each side. */
@@ -83,7 +86,7 @@ function Param({
   return (
     <div className="param" data-param={param} data-automated={automated || undefined}>
       <span title={automated ? `${def.description}. Automation sets it now` : def.description}>
-        {def.label}
+        {def.short ?? def.label}
       </span>
       <ParamKnob
         def={def}
@@ -112,13 +115,31 @@ export function DevicePanel({ trackId }: { trackId: string }) {
   const variation = project.generators.find(
     (g): g is VariationGenerator => g.type === 'variation' && g.trackId === trackId,
   );
-  const addable = DEVICE_TYPES.filter((t) => deviceDef(t).role === 'effect' || !instrument);
+  const [piece, setPiece] = useState<DrumPiece>('kick');
+  const isInstrument = (t: DeviceType) => deviceDef(t).role === 'instrument';
+  const instruments = DEVICE_TYPES.filter((t) => isInstrument(t) && t !== instrument?.type);
+  const addEffects = DEVICE_TYPES.filter((t) => !isInstrument(t));
+  // replacing the instrument is rare: it must not be the first thing in the menu
+  const addable = instrument ? [...addEffects, ...instruments] : [...instruments, ...addEffects];
+  /** a track has one instrument: another one takes its place */
+  const add = (type: DeviceType) => {
+    const replaces = isInstrument(type) && instrument;
+    session.run(replaces ? 'Change instrument' : 'Add device', [
+      ...(replaces ? [{ op: 'device.remove' as const, deviceId: instrument.id }] : []),
+      { op: 'device.add', trackId, type },
+    ]);
+  };
   const chain = instrument ? [instrument, ...effects] : effects;
   return (
     <div className="devices">
       {chain.map((d) => {
         const def = deviceDef(d.type);
         const index = effects.indexOf(d);
+        // a kit has too many sounds to show at once: the pads choose one
+        const groups =
+          d.type === 'drums'
+            ? def.groups.filter((_, i) => DRUM_PIECES[i]?.id === piece)
+            : def.groups;
         const move = (to: number) =>
           session.run('Move device', [{ op: 'device.move', deviceId: d.id, index: to }]);
         return (
@@ -172,7 +193,8 @@ export function DevicePanel({ trackId }: { trackId: string }) {
               </IconButton>
             </header>
             <div className="device-groups">
-              {def.groups.map((g) => {
+              {d.type === 'drums' && <DrumPads device={d} piece={piece} onPiece={setPiece} />}
+              {groups.map((g) => {
                 const [first = ''] = g.params;
                 const graph = graphOf(d, first);
                 const isChoice = (id: string) => paramDef(d.type, id)?.kind === 'enum';
@@ -205,11 +227,17 @@ export function DevicePanel({ trackId }: { trackId: string }) {
         label="Add device"
         items={addable.map((t) => {
           const { label, description: title, category: section } = deviceDef(t);
-          return { id: t, label, title, section };
+          const takesPlace = section === 'Instrument' && instrument;
+          return {
+            id: t,
+            label,
+            title: takesPlace
+              ? `${title}. Replaces the ${deviceDef(instrument.type).label}`
+              : title,
+            section,
+          };
         })}
-        onSelect={(type) =>
-          session.run('Add device', [{ op: 'device.add', trackId, type: type as DeviceType }])
-        }
+        onSelect={(type) => add(type as DeviceType)}
       >
         Add device
       </Menu>
