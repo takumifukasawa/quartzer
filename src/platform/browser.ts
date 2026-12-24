@@ -1,15 +1,23 @@
-import type { Platform, StoredProject, StoredSound } from './types.ts';
+import type { Platform, SoundData, StoredProject, StoredSound } from './types.ts';
 
 const DB = 'quartzer';
 const PROJECTS = 'projects';
 const META = 'meta';
 /** sounds share a store with other small things: a new one would wait for every other tab to close */
 const SOUND = 'sound/';
+const SOUND_DATA = 'sound-data/';
 
 const done = <T>(r: IDBRequest<T>): Promise<T> =>
   new Promise((resolve, reject) => {
     r.onsuccess = () => resolve(r.result);
     r.onerror = () => reject(r.error ?? new Error('Storage failed'));
+  });
+
+/** everything is written, or nothing is: a full disk shows only here */
+const completed = (tx: IDBTransaction): Promise<void> =>
+  new Promise((resolve, reject) => {
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error ?? new Error('Storage failed'));
   });
 
 function open(): Promise<IDBDatabase> {
@@ -63,10 +71,7 @@ export function createBrowserPlatform(): Platform {
     save: async (project, expected) => {
       const tx = (await database()).transaction([PROJECTS, META], 'readwrite');
       const store = tx.objectStore(PROJECTS);
-      const finished = new Promise<void>((resolve, reject) => {
-        tx.oncomplete = () => resolve();
-        tx.onabort = () => reject(tx.error ?? new Error('Storage failed'));
-      });
+      const finished = completed(tx);
       const other = (await done(store.get(project.id))) as StoredProject | undefined;
       if (other && other.stamp !== expected) return { ok: false, other };
       const stamp = crypto.randomUUID();
@@ -81,13 +86,24 @@ export function createBrowserPlatform(): Platform {
         const range = IDBKeyRange.bound(SOUND, `${SOUND}\uffff`);
         return (await done(tx.objectStore(META).getAll(range))) as StoredSound[];
       },
-      put: async (sound) => {
+      data: async (id) => {
+        const tx = (await database()).transaction(META);
+        const data = await done(tx.objectStore(META).get(SOUND_DATA + id));
+        return (data as SoundData | undefined) ?? {};
+      },
+      put: async (sound, data) => {
         const tx = (await database()).transaction(META, 'readwrite');
-        await done(tx.objectStore(META).put(sound, SOUND + sound.id));
+        const finished = completed(tx);
+        tx.objectStore(META).put(sound, SOUND + sound.id);
+        tx.objectStore(META).put(data, SOUND_DATA + sound.id);
+        await finished;
       },
       remove: async (id) => {
         const tx = (await database()).transaction(META, 'readwrite');
-        await done(tx.objectStore(META).delete(SOUND + id));
+        const finished = completed(tx);
+        tx.objectStore(META).delete(SOUND + id);
+        tx.objectStore(META).delete(SOUND_DATA + id);
+        await finished;
       },
     },
     openText: async (accept) => {

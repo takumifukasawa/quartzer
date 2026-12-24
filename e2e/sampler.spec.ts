@@ -110,3 +110,30 @@ test('drum pads: a WAV file on one, several by name, back to the kit', async ({ 
   expect(await pads()).toEqual(['clap', 'closedHat', 'snare']);
   expect((await project(page)).samples).toHaveLength(3);
 });
+
+test('a kit with WAV files is there in the next project, also after a reload', async ({ page }) => {
+  await start(page, 'Loop');
+  await page.getByTestId('clip-drums-1').click();
+  await page.getByRole('radio', { name: 'Devices' }).click();
+  await drop(page, '[data-kit]', { 'Kick.wav': wav(80), 'Snare.wav': wav(200) });
+  const menu = page.getByRole('button', { name: 'Drum sound', exact: true });
+  await menu.click();
+  await page.getByRole('option', { name: 'Save or delete…' }).click();
+  await page.getByLabel('Name of the sound').fill('Garage kit');
+  await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(menu).toHaveText('Garage kit');
+  const { samples } = await project(page);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Project menu' }).click();
+  await page.getByRole('menuitem', { name: 'New…' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Loop' }).click();
+  await page.getByTestId('clip-drums-1').click();
+  await page.getByRole('radio', { name: 'Devices' }).click();
+  await menu.click();
+  await page.getByRole('option', { name: 'Garage kit' }).click();
+  await expect(menu).toHaveText('Garage kit');
+  const data = (list: typeof samples) => list.map((s) => s.data).sort();
+  expect(data((await project(page)).samples)).toEqual(data(samples));
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/kit.png` });
+});

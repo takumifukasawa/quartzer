@@ -180,11 +180,8 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                 {Icons.power}
               </Toggle>
               <h3 title={def.description}>{def.label}</h3>
-              {d.type === 'sampler' ? (
-                <SampleButton device={d} />
-              ) : (
-                def.role === 'instrument' && <SoundMenu device={d} />
-              )}
+              {d.type === 'sampler' && <SampleButton device={d} />}
+              {def.role === 'instrument' && <SoundMenu device={d} />}
               <span className="spacer" />
               {index >= 0 && (
                 <>

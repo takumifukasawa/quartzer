@@ -111,7 +111,7 @@ CLI では `wav-import <file> <wav> --out <file>`。`--track <id>` でそのト�
 
 チェーン: Underwater, Cave, Small room, Far away, Behind a wall / Radio, Robot, Monster, Old console / Big impact, Short and tight, Sci-fi weapon / Spell, Dream, Curse / Worn tape, Dense and even, Wobble bass。
 
-楽器の設定は、自分の音色として保存できる。**Devices** タブの楽器の見出しの横にあるメニュー → **Save or delete…** で名前を付ける。保存した音色は同じメニューの **My sounds** に並び、ほかのプロジェクトでも使える（シンセとドラムは別々）。エフェクトとオートメーションは含まない。ブラウザ版ではそのブラウザの中、デスクトップ版ではそのアプリの中に保存され、プロジェクトの JSON には入らない。曲で使っている設定そのものはプロジェクトに入るので、音色を消しても曲の音は変わらない。
+楽器の設定は、自分の音色として保存できる。**Devices** タブの楽器の見出しの横にあるメニュー → **Save or delete…** で名前を付ける。保存した音色は同じメニューの **My sounds** に並び、ほかのプロジェクトでも使える（シンセ、ドラム、サンプラーは別々）。ドラムのパッドやサンプラーの WAV も一緒に保存される。エフェクトとオートメーションは含まない。ブラウザ版ではそのブラウザの中、デスクトップ版ではそのアプリの中に保存され、プロジェクトの JSON には入らない。曲で使っている設定そのものはプロジェクトに入るので、音色を消しても曲の音は変わらない。
 
 Delay、Ping Pong、Flanger、Phaser、Tremolo / Pan、Auto Filter には **Sync** がある。デバイスの右上の選択欄で `1/8` などの音価を選ぶと、Time や Rate がテンポに合わせて決まる（D は付点、T は 3 連）。テンポを変えると追従し、揺れの頭は拍にそろう。`off` に戻すとノブの値に戻る。デバイスの範囲を超える長さは、収まるまで半分（短すぎれば倍）にする。
 
