@@ -1,9 +1,18 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Button } from 'vernia-ui/experimental';
 import { Icons } from './icons.tsx';
 
-export type MenuItem = { id: string; label: string; hint?: string; disabled?: boolean };
+export type MenuItem = {
+  id: string;
+  label: string;
+  hint?: string;
+  disabled?: boolean;
+  /** a longer explanation, shown on hover */
+  title?: string;
+  /** items in a row with the same section get its name as a heading */
+  section?: string;
+};
 
 /** A button that opens a list over the page; arrow keys, Enter and Escape work in it. */
 export function Menu({
@@ -87,9 +96,14 @@ function List(p: {
       left: Math.max(4, Math.min(a.left, innerWidth - el.offsetWidth - 4)),
       top: below ? a.bottom + 4 : Math.max(4, a.top - 4 - el.offsetHeight),
     });
-    const chosen = el.querySelector<HTMLElement>('[aria-selected="true"]');
-    (chosen ?? el.querySelector<HTMLElement>('button:not(:disabled)'))?.focus();
   }, [anchor]);
+  const placed = at !== null;
+  useLayoutEffect(() => {
+    // only now: a hidden element cannot take the focus
+    if (!placed) return;
+    const chosen = box.current?.querySelector<HTMLElement>('[aria-selected="true"]');
+    (chosen ?? box.current?.querySelector<HTMLElement>('button:not(:disabled)'))?.focus();
+  }, [placed]);
   useEffect(() => {
     const outside = (e: PointerEvent) => {
       const t = e.target as Node;
@@ -111,6 +125,7 @@ function List(p: {
       ref={box}
       id={p.id}
       className="menu"
+      data-columns={p.items.length > 20 || undefined}
       role={choice ? 'listbox' : 'menu'}
       aria-label={p.label}
       style={at ?? { visibility: 'hidden' }}
@@ -123,18 +138,25 @@ function List(p: {
         e.stopPropagation();
       }}
     >
-      {p.items.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          role={choice ? 'option' : 'menuitem'}
-          aria-selected={choice ? item.id === p.value : undefined}
-          disabled={item.disabled}
-          onClick={() => p.onSelect(item.id)}
-        >
-          <span>{item.label}</span>
-          {item.hint && <kbd>{item.hint}</kbd>}
-        </button>
+      {p.items.map((item, i) => (
+        <Fragment key={item.id}>
+          {item.section && item.section !== p.items[i - 1]?.section && (
+            <div className="menu-section" role="presentation">
+              {item.section}
+            </div>
+          )}
+          <button
+            title={item.title}
+            type="button"
+            role={choice ? 'option' : 'menuitem'}
+            aria-selected={choice ? item.id === p.value : undefined}
+            disabled={item.disabled}
+            onClick={() => p.onSelect(item.id)}
+          >
+            <span>{item.label}</span>
+            {item.hint && <kbd>{item.hint}</kbd>}
+          </button>
+        </Fragment>
       ))}
     </div>,
     root,

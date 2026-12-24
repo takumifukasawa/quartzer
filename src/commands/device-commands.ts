@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defaultParams, deviceDef } from '../project/params.ts';
 import { zDeviceType, zId, zParamValues } from '../project/schema.ts';
+import { CHAIN_IDS, type ChainId, CHAINS } from './chains.ts';
 import { assign, command, CommandError, find, removeWhere } from './define.ts';
 
 export const deviceCommands = {
@@ -21,6 +22,22 @@ export const deviceCommands = {
         enabled: true,
         params: { ...defaultParams(a.type), ...a.params },
       });
+    },
+  }),
+  'device.addChain': command({
+    description:
+      'Add several effects with settings for one purpose at the end of a track chain; see `chains` in the catalogue. They are ordinary devices afterwards.',
+    args: z.strictObject({ trackId: zId, chain: z.enum(CHAIN_IDS as [ChainId, ...ChainId[]]) }),
+    apply: (d, a, ctx) => {
+      find(d, 'tracks', a.trackId);
+      for (const { type, params } of CHAINS[a.chain].devices)
+        d.devices.push({
+          id: ctx.newId('dev'),
+          trackId: a.trackId,
+          type,
+          enabled: true,
+          params: { ...defaultParams(type), ...params },
+        });
     },
   }),
   'device.update': command({

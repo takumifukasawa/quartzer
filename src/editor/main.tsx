@@ -13,13 +13,20 @@ import { createRoot } from 'react-dom/client';
 import { createProject } from '../commands/templates.ts';
 import { createSyncSource } from '../engine/sync.ts';
 import { createBrowserPlatform } from '../platform/browser.ts';
+import { createDesktopPlatform } from '../platform/desktop.ts';
 import { parseProject } from '../project/validate.ts';
 import { AppContext, createApp } from './app.ts';
+import { connectDesktop } from './desktop.ts';
 import { installTheme } from './kit/theme.ts';
 import { Shell } from './Shell.tsx';
 
 installTheme();
-const app = createApp(createBrowserPlatform(), createProject('empty', 'none', 1));
+const bridge = window.quartzerDesktop;
+const app = createApp(
+  bridge ? createDesktopPlatform(bridge) : createBrowserPlatform(),
+  createProject('empty', 'none', 1),
+);
+if (bridge) connectDesktop(app, bridge);
 
 /** the project opened last; one that cannot be read is left alone and the start screen opens */
 async function restore(): Promise<boolean> {

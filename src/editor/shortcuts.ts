@@ -99,7 +99,7 @@ export function useShortcuts(): void {
       const { session, view } = app;
       if (mod && key === 'z') (e.shiftKey ? session.redo : session.undo)();
       else if (mod && key === 'y') session.redo();
-      else if (mod && key === 's') void app.saveJson();
+      else if (mod && key === 's') void (e.shiftKey ? app.saveAs() : app.save());
       else if (mod && key === 'd') duplicate(app);
       else if (mod && key === 'a') {
         const clip = selectedClip(app);

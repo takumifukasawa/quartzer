@@ -27,6 +27,10 @@ export type Session = {
   applyFile: (batch: EditBatch | unknown) => Result<Project>;
   undo: () => void;
   redo: () => void;
+  /** the whole project in another state, as one undo step */
+  adopt: (label: string, project: Project) => void;
+  /** the same content under a revision above the given one */
+  raiseRevision: (above: number) => void;
   /** another project: the history starts again */
   replace: (project: Project) => void;
   clearProblems: () => void;
@@ -105,6 +109,11 @@ export function createSession(initial: Project): Session {
     },
     undo: () => travel('undo', 'redo'),
     redo: () => travel('redo', 'undo'),
+    adopt: commit,
+    raiseRevision: (above) => {
+      const { project } = state;
+      if (project.revision <= above) set({ project: { ...project, revision: above + 1 } });
+    },
     replace: (project) => set({ project, draft: null, undo: [], redo: [], problems: [] }),
     clearProblems: () => set({ problems: [] }),
   };

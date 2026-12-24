@@ -13,6 +13,8 @@ export type PlanDevice = {
   params: PlanParams;
   /** automated parameters; they replace the value in `params` */
   curves: Curves;
+  /** parameters whose curves run by ratio (Hz, times) */
+  logCurves: readonly string[];
 };
 export type PlanEvent = {
   /** clip and note: the same note after an edit keeps its key */

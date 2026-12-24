@@ -9,13 +9,28 @@ import { deviceCurve, type GraphId } from './device-curves.ts';
 const W = 140;
 const H = 56;
 
+/** graphs around a line in the middle */
+const MIDDLE = new Set<GraphId>([
+  'wave',
+  'pitch',
+  'drive',
+  'eq',
+  'resonator',
+  'crusher',
+  'shaper',
+  'chorus',
+  'vibrato',
+  'ringmod',
+  'pingpong',
+]);
+
 /** The curve of a group of parameters. The filter's can be dragged: cutoff sideways, resonance up. */
 export function DeviceGraph({ device, graph }: { device: Device; graph: GraphId }) {
   const { session } = useApp();
   const line = deviceCurve(graph, device)
     .map(([x, y], i) => `${i ? 'L' : 'M'}${(x * W).toFixed(1)} ${((1 - y) * H).toFixed(1)}`)
     .join('');
-  const middle = graph === 'wave' || graph === 'pitch' || graph === 'drive';
+  const middle = MIDDLE.has(graph);
   const base = middle ? H / 2 : H;
   const filter = graph === 'filter';
   const cutoff = paramDef(device.type, 'cutoff') as NumberParam;

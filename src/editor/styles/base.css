@@ -306,11 +306,26 @@ small[data-tone='error'] {
   position: fixed;
   z-index: 20;
   min-width: 120px;
-  max-height: 320px;
+  max-height: min(560px, calc(100vh - 8px));
   overflow: auto;
   padding: 4px;
   background: var(--vn-control);
   box-shadow: var(--q-float);
+}
+.menu[data-columns] {
+  column-count: 2;
+  column-gap: 4px;
+}
+.menu-section {
+  break-after: avoid;
+  padding: 8px 8px 3px;
+  color: var(--vn-text-muted);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.menu-section:first-child {
+  padding-top: 3px;
 }
 .menu button {
   display: flex;

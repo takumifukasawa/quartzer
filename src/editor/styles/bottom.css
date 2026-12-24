@@ -260,7 +260,8 @@
   grid-template-rows: 18px 56px auto;
   align-content: start;
   gap: 5px;
-  width: 152px;
+  flex: 1 0 auto;
+  width: calc(var(--columns) * 72px + 8px);
   padding: 5px 6px;
 }
 .device-group + .device-group {
@@ -302,7 +303,7 @@
 }
 .params {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   gap: 6px 4px;
 }
 .param {

@@ -1,4 +1,5 @@
 import type { Command } from '../../commands/batch.ts';
+import { CHAIN_IDS, type ChainId, CHAINS } from '../../commands/chains.ts';
 import {
   DEVICE_TYPES,
   deviceDef,
@@ -178,14 +179,21 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                 const cell = (param: string) => (
                   <Param key={param} device={d} param={param} variation={variation} />
                 );
+                const knobs = g.params.filter((id) => !isChoice(id));
+                // two rows of knobs; a group with more than four grows wider
+                const columns = Math.max(2, Math.ceil(knobs.length / 2));
                 return (
-                  <div key={g.label} className="device-group">
+                  <div
+                    key={g.label}
+                    className="device-group"
+                    style={{ '--columns': columns } as React.CSSProperties}
+                  >
                     <div className="device-group-head">
                       {g.label && <h4>{g.label}</h4>}
                       {g.params.filter(isChoice).map(cell)}
                     </div>
                     {graph && <DeviceGraph device={d} graph={graph} />}
-                    <div className="params">{g.params.filter((id) => !isChoice(id)).map(cell)}</div>
+                    <div className="params">{knobs.map(cell)}</div>
                   </div>
                 );
               })}
@@ -195,12 +203,29 @@ export function DevicePanel({ trackId }: { trackId: string }) {
       })}
       <Menu
         label="Add device"
-        items={addable.map((t) => ({ id: t, label: deviceDef(t).label }))}
+        items={addable.map((t) => {
+          const { label, description: title, category: section } = deviceDef(t);
+          return { id: t, label, title, section };
+        })}
         onSelect={(type) =>
           session.run('Add device', [{ op: 'device.add', trackId, type: type as DeviceType }])
         }
       >
         Add device
+      </Menu>
+      <Menu
+        label="Add chain"
+        items={CHAIN_IDS.map((id) => ({
+          id,
+          label: CHAINS[id].label,
+          title: CHAINS[id].description,
+          section: CHAINS[id].section,
+        }))}
+        onSelect={(id) =>
+          session.run('Add chain', [{ op: 'device.addChain', trackId, chain: id as ChainId }])
+        }
+      >
+        Add chain
       </Menu>
     </div>
   );

@@ -1,0 +1,161 @@
+import {
+  cutoff,
+  decibels,
+  type DeviceDef,
+  filterType,
+  hertz,
+  mix,
+  num,
+  rate,
+  resonance,
+  seconds,
+  tone,
+} from '../param-def.ts';
+
+const octaves = (label: string, description: string, min: number, def: number) =>
+  num({
+    label,
+    description,
+    unit: 'oct',
+    min,
+    max: 5,
+    default: def,
+    step: 0.1,
+    snap: 1,
+    precision: 1,
+  });
+const eqGain = (label: string, description: string) => ({
+  ...decibels(label, description, -24, 24, 0),
+  automatable: true,
+});
+
+export const TONE = {
+  eq: {
+    role: 'effect',
+    category: 'Filter & EQ',
+    label: 'EQ',
+    description: 'Three bands: low shelf, bell and high shelf',
+    groups: [
+      {
+        label: '',
+        params: ['lowGain', 'lowFreq', 'midGain', 'midFreq', 'midWidth', 'highGain', 'highFreq'],
+      },
+    ],
+    params: {
+      lowGain: eqGain('Low', 'Level below the low frequency'),
+      lowFreq: hertz('Low Hz', 'Where the low shelf begins', 30, 1000, 150),
+      midGain: eqGain('Mid', 'Level around the middle frequency'),
+      midFreq: hertz('Mid Hz', 'Centre of the bell', 100, 12000, 1000),
+      midWidth: num({
+        label: 'Mid Q',
+        description: 'Higher is narrower',
+        unit: 'Q',
+        min: 0.3,
+        max: 12,
+        default: 1,
+        scale: 'log',
+      }),
+      highGain: eqGain('High', 'Level above the high frequency'),
+      highFreq: hertz('High Hz', 'Where the high shelf begins', 1000, 16000, 6000),
+    },
+  },
+  autofilter: {
+    role: 'effect',
+    category: 'Filter & EQ',
+    label: 'Auto Filter',
+    description: 'Filter moved by an LFO and by the level of the sound: sweeps, wobble, auto-wah',
+    groups: [
+      { label: '', params: ['type', 'cutoff', 'resonance', 'depth', 'rate', 'envelope', 'fall'] },
+    ],
+    params: {
+      type: filterType,
+      cutoff: cutoff(800),
+      resonance: { ...resonance, default: 3 },
+      depth: { ...octaves('Depth', 'How far the LFO moves the cutoff', 0, 1.5), automatable: true },
+      rate: rate(0.05, 30, 2),
+      envelope: octaves('Env', 'How far a loud sound moves the cutoff', -5, 0),
+      fall: seconds('Env fall', 'Time the level takes to fall', 0.01, 2, 0.15),
+    },
+  },
+  vowel: {
+    role: 'effect',
+    category: 'Filter & EQ',
+    label: 'Vowel',
+    description: 'Formant filter that makes a sound speak: creatures, voices, talking bass',
+    groups: [{ label: '', params: ['vowel', 'size', 'sharpness', 'mix'] }],
+    params: {
+      vowel: {
+        ...num({
+          label: 'Vowel',
+          description: '0 A, 1 E, 2 I, 3 O, 4 U; in between it morphs',
+          unit: '',
+          min: 0,
+          max: 4,
+          default: 0,
+          snap: 1,
+        }),
+        automatable: true,
+      },
+      size: {
+        ...num({
+          label: 'Size',
+          description: 'Moves all formants: lower is a bigger creature',
+          unit: 'st',
+          min: -12,
+          max: 12,
+          default: 0,
+          step: 0.1,
+          snap: 1,
+          precision: 1,
+        }),
+        automatable: true,
+      },
+      sharpness: num({
+        label: 'Sharp',
+        description: 'How narrow the formants are',
+        unit: 'Q',
+        min: 2,
+        max: 30,
+        default: 9,
+        step: 0.1,
+        snap: 1,
+        precision: 1,
+        scale: 'log',
+      }),
+      mix: mix(1),
+    },
+  },
+  resonator: {
+    role: 'effect',
+    category: 'Filter & EQ',
+    label: 'Resonator',
+    description: 'Four tuned strings that ring with the sound: metal, glass, magic',
+    groups: [{ label: '', params: ['chord', 'note', 'decay', 'tone', 'mix'] }],
+    params: {
+      chord: {
+        kind: 'enum',
+        label: 'Chord',
+        description: 'Intervals of the four strings',
+        options: ['unison', 'octaves', 'fifths', 'major', 'minor', 'metal'],
+        default: 'fifths',
+      },
+      note: {
+        ...num({
+          label: 'Note',
+          description: 'Lowest string as a MIDI note (60 is C4)',
+          unit: '',
+          min: 24,
+          max: 96,
+          default: 60,
+          step: 1,
+          snap: 12,
+          precision: 1,
+        }),
+        automatable: true,
+      },
+      decay: seconds('Decay', 'Time a string rings', 0.05, 10, 1),
+      tone: tone('Low-pass inside the strings', 6000),
+      mix: mix(0.4),
+    },
+  },
+} as const satisfies Record<string, DeviceDef>;

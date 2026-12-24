@@ -4,7 +4,32 @@ import type { Project } from '../project/schema.ts';
 export type StoredProject = { project: Project; savedAt: number; stamp: string };
 export type StoredEntry = { id: string; name: string; savedAt: number };
 
-/** Everything the editor needs from its host. A desktop shell implements this with real files. */
+/** A project file on disk. `text` is exactly what it holds. */
+export type DiskFile = { path: string; text: string };
+
+/** Project files by path. Only paths the person chose in a file dialog can be read or written. */
+export type ProjectFiles = {
+  /** asks for a file; null when they choose none */
+  choose: () => Promise<DiskFile | null>;
+  /** asks where to save and writes there; null when they choose nothing */
+  saveAs: (name: string, text: string) => Promise<string | null>;
+  /** null when the file is gone */
+  read: (path: string) => Promise<string | null>;
+  /** Writes unless the file holds something other than `expected`; then that comes back. */
+  write: (
+    path: string,
+    text: string,
+    expected: string,
+  ) => Promise<{ ok: true } | { ok: false; text: string }>;
+  /** follows one file at a time; null follows none */
+  watch: (path: string | null) => Promise<void>;
+  onChange: (listener: (path: string, text: string | null) => void) => void;
+  /** the file a project belongs to and what it held when both were last the same */
+  remember: (projectId: string, file: DiskFile | null) => Promise<void>;
+  recall: (projectId: string) => Promise<DiskFile | null>;
+};
+
+/** Everything the editor needs from its host. */
 export type Platform = {
   /** the project opened last, or null on the first start */
   loadLast: () => Promise<StoredProject | null>;
@@ -21,4 +46,6 @@ export type Platform = {
   /** asks the person for a file; null when they choose none */
   openText: (accept: string) => Promise<{ name: string; text: string } | null>;
   saveFile: (name: string, data: Uint8Array<ArrayBuffer> | string, type: string) => Promise<void>;
+  /** present where projects are kept in files on disk (the desktop app) */
+  files?: ProjectFiles;
 };

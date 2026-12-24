@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "main": "dist-desktop/main.cjs",
   "description": "Browser-based sound authoring for game SFX and music, editable by hand and by agents.",
   "engines": {
     "node": ">=22"
@@ -11,6 +12,9 @@
     "dev": "vite",
     "build": "npm run typecheck && vite build",
     "preview": "vite preview",
+    "desktop": "vite build && npm run desktop:build && electron .",
+    "desktop:build": "vite build -c vite.desktop.config.ts",
+    "desktop:dev": "npm run desktop:build && QUARTZER_URL=http://127.0.0.1:5210 electron .",
     "quartzer": "tsx src/cli/main.ts",
     "typecheck": "tsc -p tsconfig.core.json && tsc -p tsconfig.json",
     "lint": "oxlint --deny-warnings",
@@ -37,6 +41,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.4.0",
+    "electron": "^45.8.2",
     "oxlint": "^1.99.0",
     "prettier": "^3.10.3",
     "tsx": "^4.23.16",

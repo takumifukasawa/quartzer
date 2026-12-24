@@ -9,6 +9,16 @@ npm run dev          # http://127.0.0.1:5210/
 
 本番ビルドは `npm run build` → `npm run preview`（<http://127.0.0.1:5211/>）。Node.js 22 以上と、Chrome などの Chromium 系ブラウザを使う。Safari と Firefox では確認していない。
 
+### デスクトップ版
+
+```sh
+npm run desktop      # ビルドして Electron で開く（初回は Electron 本体を取得する）
+```
+
+開く、保存（Cmd+S）、別名で保存（Shift+Cmd+S）が実ファイルになる。ほかのプログラムがファイルを書き換えると画面に取り込まれ、Cmd+Z 1 回で戻せる。未保存の編集があるときは、どちらを残すか尋ねる。閉じても未保存の編集は残り、次に開いたときに続きから始まる。
+
+画面を開発しながら使うときは、`npm run dev` を動かしたまま別のターミナルで `npm run desktop:dev`。
+
 ## SE を作る
 
 1. 開始画面で **One-shot** を選ぶ。500 ms のクリップが 1 つある。
@@ -25,10 +35,28 @@ npm run dev          # http://127.0.0.1:5210/
 2. アレンジのクリップを選び、**Piano roll** タブで打ち込む。下端の棒がベロシティ。
 3. Cmd+D でクリップを後ろに複製する（Alt を押しながらドラッグでも複製）。ルーラーの上の帯をドラッグしてループ範囲を決める。
 4. 規則で作るときは右の **Add pattern**（音階と Seed からノートを作る）と **Add humanize**（ベロシティとタイミングの揺れ、アクセント、スウィング）。手で直したノートは自動でロックされ、Seed を変えても残る。**Bake** で普通のノートに変わる。
-5. **Devices** で Filter / Drive / Delay / Reverb を足し、**Automation** でダブルクリックして点を置く。**Mixer** で音量、パン、Mute、Solo。
+5. **Devices** の **Add device** でエフェクトを足し、**Automation** でダブルクリックして点を置く。**Mixer** で音量、パン、Mute、Solo。
 6. **Export** → **Loop range** → **Seamless loop**。**Stems** を選ぶとトラックごとの WAV になる。**Play seam** で末尾と先頭のつなぎ目を聴く。
 
 ノブとフェーダーは上下のドラッグ、数値は左右のドラッグかクリックして入力。どれもダブルクリックで初期値。主なキー: Space 再生/停止、Cmd+Z / Shift+Cmd+Z、Delete、Cmd+D 複製、Cmd+A ノートを全選択、矢印でノート移動、Cmd+S で JSON 保存。グリッドへの吸着は Cmd を押している間だけ外れる。
+
+## エフェクト
+
+トラックを選び、下の **Devices** タブ → **Add device** で 1 つずつ、**Add chain** で用途別の組み合わせを足す。チェーンは足した後は普通のデバイスになり、1 つずつ直せる。Cmd+Z 1 回で全部外れる。
+
+| 分類        | エフェクト                                      |
+| ----------- | ----------------------------------------------- |
+| Filter & EQ | Filter, EQ, Auto Filter, Vowel, Resonator       |
+| Dynamics    | Compressor, Limiter, Gate, Transient            |
+| Distortion  | Drive, Bitcrusher, Shaper                       |
+| Modulation  | Chorus, Flanger, Phaser, Tremolo / Pan, Vibrato |
+| Pitch       | Pitch Shifter, Freq Shifter, Ring Mod           |
+| Space       | Delay, Reverb, Ping Pong                        |
+| Stereo      | Widener, Utility                                |
+
+チェーン: Underwater, Cave, Small room, Far away, Behind a wall / Radio, Robot, Monster, Old console / Big impact, Short and tight, Sci-fi weapon / Spell, Dream, Curse / Worn tape, Dense and even, Wobble bass。
+
+ループ再生とループの書き出しでは、周期で動くエフェクトの Rate を、ループ長に整数回収まる値へ丸める（継ぎ目を作らないため）。Rate がノブの値と少し変わる。
 
 ## Claude Code から編集する
 

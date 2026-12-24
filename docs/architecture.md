@@ -15,6 +15,7 @@ project ← procedural ← commands ← cli
 | `src/commands/`   | すべての編集操作。検証、一括適用、差分、コマンドの一覧                | 使わない               |
 | `src/engine/`     | 音を計算する。`live/` だけが AudioWorklet と Worker を知る            | `live/` 以外は使わない |
 | `src/platform/`   | 保存とファイルの読み書き                                              | 使う                   |
+| `src/desktop/`    | Electron の main と preload。`platform` の型だけを使う                | 使わない               |
 | `src/editor/`     | React の画面。`kit/` だけが vernia-ui を知る                          | 使う                   |
 | `src/cli/`        | Node の CLI                                                           | 使わない               |
 
@@ -54,10 +55,10 @@ project ← procedural ← commands ← cli
 
 ## 拡張のしかた
 
-- **デバイスを足す**: `src/project/params.ts` の `DEVICES` に定義を足し、`src/engine/core/effects.ts` に DSP を書く。画面、CLI のコマンド一覧、候補、オートメーションはパラメータ表から作られる。
+- **デバイスを足す**: 分類ごとに `src/project/devices/` へ定義、`src/engine/core/effects/` へ DSP、`src/editor/bottom/effect-curves.ts` へグラフを書く。`tests/effects.test.ts` が全エフェクトの無音、範囲の両端、余韻、ループの継ぎ目を確かめる。周期で動くものは `process` の `fit` で周期をループ長に合わせる（合わせないと書き出したループに切れ目が出る）。用途別の組み合わせは `src/commands/chains.ts`。画面、CLI のコマンド一覧、候補、オートメーションはパラメータ表から作られる。
 - **編集操作を足す**: `src/commands/` にコマンドを足す。検証、dry-run、差分、Undo、JSON Schema が付く。
 - **規則を足す**: `src/project/schema.ts` の `Generator` に型、`src/procedural/` に計算、`src/engine/compile.ts` が呼ぶ `resolve.ts` に適用を足す。計算を変えるときは `algorithmVersion` を上げ、古いプロジェクトの結果を保つ。
-- **別の環境で動かす**: `Platform` を実装する。
+- **別の環境で動かす**: `Platform` を実装する。実ファイルを扱える環境では `files` も実装する（例: `src/desktop/`）。
 - **外部から読む**: `src/engine/sync.ts` の `SyncSource`。ページでは `window.quartzer`。`now()` が時刻と拍、`events(from, to)` がノート、`value(...)` がオートメーションの値を返す。
 
 ## 受け入れテスト

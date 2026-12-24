@@ -1,7 +1,7 @@
 import { dbToGain } from '../dsp/math.ts';
 import { curveValue } from './curve.ts';
-import { type Effect, EFFECTS, type Read } from './effects.ts';
-import type { Curves, PlanDevice, PlanEvent, PlanParams, PlanTrack } from './plan.ts';
+import { type Effect, EFFECTS, type Fit, type Read } from './effects.ts';
+import type { PlanDevice, PlanEvent, PlanTrack } from './plan.ts';
 import { createVoice, type Voice } from './synth.ts';
 
 /** the longest stretch rendered with one set of parameter values */
@@ -19,6 +19,7 @@ export type Channel = {
     n: number,
     time: number,
     audible: boolean,
+    fit: Fit,
   ) => void;
   /** every held note ends within `frames` (the loop end, a stop) */
   gateAll: (frames: number) => void;
@@ -26,8 +27,6 @@ export type Channel = {
   /** the highest level since the last call */
   takePeak: () => number;
 };
-
-const isHz = (param: string) => param === 'cutoff';
 
 /** One track: voices, effects, then volume, pan and mute. */
 export function createChannel(sampleRate: number, first: PlanTrack): Channel {
@@ -43,18 +42,17 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
   const right = new Float32Array(BLOCK);
 
   const reader =
-    (params: PlanParams, curves: Curves): Read =>
+    ({ params, curves, logCurves }: PlanDevice): Read =>
     (id) => {
       const curve = curves[id];
-      return curve ? curveValue(curve, time, isHz(id)) : (params[id] as number);
+      return curve ? curveValue(curve, time, logCurves.includes(id)) : (params[id] as number);
     };
-  const deviceReader = (d: PlanDevice) => reader(d.params, d.curves);
   let readInstrument: Read | null = null;
   let chain: { id: string; read: Read; effect: Effect }[] = [];
 
   const update = (next: PlanTrack) => {
     track = next;
-    readInstrument = next.instrument && deviceReader(next.instrument);
+    readInstrument = next.instrument && reader(next.instrument);
     const ids = new Set(next.effects.map((d) => d.id));
     for (const id of effects.keys()) if (!ids.has(id)) effects.delete(id);
     chain = next.effects.flatMap((d) => {
@@ -71,7 +69,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
         if (!effect) return [];
         effects.set(id, effect);
       }
-      return [{ id: d.id, read: deviceReader(d), effect }];
+      return [{ id: d.id, read: reader(d), effect }];
     });
     const keys = new Set(next.events.map((e) => e.key));
     for (const v of voices)
@@ -88,7 +86,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       for (const v of voices) if (v.key === event.key && v.held()) v.cut();
       voices.push(createVoice(sampleRate, event, gateFrames, instrument.params));
     },
-    mixInto: (l, r, at, n, now, audible) => {
+    mixInto: (l, r, at, n, now, audible, fit) => {
       time = now;
       mono.fill(0);
       const { instrument } = track;
@@ -98,7 +96,7 @@ export function createChannel(sampleRate: number, first: PlanTrack): Channel {
       } else voices = [];
       left.set(mono);
       right.set(mono);
-      for (const { effect, read } of chain) effect.process(left, right, 0, n, read);
+      for (const { effect, read } of chain) effect.process(left, right, 0, n, read, fit);
 
       const { curves } = track;
       const db = curves.gain ? curveValue(curves.gain, now) : track.gain;

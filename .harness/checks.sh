@@ -46,7 +46,7 @@ check fast "design guidelines are portable" "npm run -s check:design"
 # 層の依存の向き（tests/layers.test.ts）もここで落ちる。規則は docs/architecture.md
 check fast "unit" "npm test"
 # 固定のポート 5211 と 5212 を使うので serial
-check serial on "src/ e2e/ index.html package.json package-lock.json vite.config.ts playwright.config.ts" "e2e" "npm run -s test:e2e"
+check serial on "src/ e2e/ index.html package.json package-lock.json vite.config.ts vite.desktop.config.ts playwright.config.ts" "e2e" "npm run -s test:e2e"
 
 check fast "docs index exists" "test -f docs/README.md || { echo 'docs/README.md が無い。docs の索引。agent-harness の docs-template/README.md から作る。'; exit 1; }"
 # doctor は普段の check のたびに回る。プロセスの起動が遅い PC で重ければ、on ".harness/ .githooks/ .claude/ .agents/
