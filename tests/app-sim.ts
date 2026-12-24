@@ -77,6 +77,7 @@ export function memory(more: Partial<Platform> = {}) {
     load: async (id: string) => db.get(id) ?? null,
     loadLast: async () => null,
     list: async () => [],
+    sounds: { list: async () => [], put: async () => {}, remove: async () => {} },
     save: async (project, expected) => {
       const other = db.get(project.id);
       if (other && other.stamp !== expected) return { ok: false, other };

@@ -160,3 +160,8 @@
   color: var(--vn-error);
   font-style: normal;
 }
+.own-sounds li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}

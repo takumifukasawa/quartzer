@@ -12,6 +12,7 @@ import { MidiDialog } from './dialogs/MidiDialog.tsx';
 import { ProblemList } from './dialogs/ProblemList.tsx';
 import { FileConflict } from './dialogs/FileConflict.tsx';
 import { OpenDialog, StartDialog, StorageConflict } from './dialogs/ProjectDialogs.tsx';
+import { SoundsDialog } from './dialogs/SoundsDialog.tsx';
 import { IconButton, Icons, Segmented } from './kit/index.tsx';
 import { MeterProvider } from './Meters.tsx';
 import { useShortcuts } from './shortcuts.ts';
@@ -134,6 +135,7 @@ export function Shell({ first }: { first: boolean }) {
       {dialog === 'export' && <ExportDialog />}
       {dialog === 'edits' && <EditsDialog />}
       {dialog === 'midi' && <MidiDialog />}
+      {dialog === 'sounds' && <SoundsDialog />}
     </MeterProvider>
   );
 }

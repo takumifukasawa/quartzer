@@ -22,6 +22,7 @@ import { createRecorder, type Recorder } from './record/recorder.ts';
 import { type Autosave, createAutosave } from './store/autosave.ts';
 import { createFileLink, type FileLink } from './store/file-link.ts';
 import { createSession, type Session } from './store/session.ts';
+import { createSounds, type Sounds } from './store/sounds.ts';
 import { createStore, INITIAL_VIEW, type Store, useValue, type ViewState } from './store/view.ts';
 
 /** what the transport plays: the project from the cursor, or one clip alone */
@@ -44,6 +45,7 @@ export type App = {
   recorder: Recorder;
   live: LiveInput;
   midi: Midi;
+  sounds: Sounds;
   /** records on the selected track from the start position, or ends that */
   toggleRecord: () => void;
   togglePlay: () => void;
@@ -218,6 +220,7 @@ export function createApp(platform: Platform, initial: Project): App {
     recorder,
     live,
     midi,
+    sounds: createSounds(platform),
     toggleRecord: () => {
       if (recorder.store.get().recording) return stop();
       const { trackId } = view.get();
