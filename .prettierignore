@@ -1,6 +1,12 @@
+.agents
+.claude
+.codex
+.harness
+AGENTS.md
 dist
 docs/brief.md
 docs/design/guidelines
+docs/roles
 node_modules
 package-lock.json
 playwright-report

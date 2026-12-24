@@ -7,8 +7,9 @@ const vite = 'node_modules/.bin/vite';
 export default defineConfig({
   testDir: 'e2e',
   fullyParallel: true,
-  workers: 4,
-  timeout: 30_000,
+  // on a busy machine Chrome can take 10 s to draw its first frame: docs/learnings.md
+  workers: 2,
+  timeout: 60_000,
   use: {
     channel: 'chrome',
     viewport: { width: 1440, height: 900 },
@@ -25,7 +26,8 @@ export default defineConfig({
       reuseExistingServer: false,
     },
     {
-      command: `exec ${vite} --port 5212 --strictPort`,
+      // runs beside the dev server a person has open (5210)
+      command: `exec ${vite} --port 5212 --strictPort --bypass-lock`,
       url: url(5212),
       reuseExistingServer: false,
     },
