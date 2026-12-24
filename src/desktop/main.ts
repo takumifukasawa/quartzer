@@ -24,6 +24,10 @@ const FILTERS = [{ name: 'Quartzer project', extensions: ['json'] }];
 const CSP =
   "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; script-src 'self' blob:";
 
+/** under test nothing appears: no window, no Dock icon, and the person keeps the focus */
+const hidden = Boolean(process.env.QUARTZER_TEST);
+if (hidden && process.platform === 'darwin') app.setActivationPolicy('accessory');
+
 app.setName('Quartzer');
 if (process.env.QUARTZER_USER_DATA) app.setPath('userData', process.env.QUARTZER_USER_DATA);
 protocol.registerSchemesAsPrivileged([
@@ -170,13 +174,15 @@ async function openWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      // a page that is never shown has to run at full speed all the same
+      backgroundThrottling: !hidden,
     },
   });
   window = win;
   win.on('closed', () => {
     window = null;
   });
-  win.once('ready-to-show', () => (process.env.QUARTZER_TEST ? win.showInactive() : win.show()));
+  if (!hidden) win.once('ready-to-show', () => win.show());
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', (event) => {
     if (new URL(event.url).origin !== pageOrigin) event.preventDefault();
