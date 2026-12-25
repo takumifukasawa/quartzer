@@ -28,6 +28,7 @@ export function createDrumSampleVoice(
     start: 0,
     end: 1,
     loopStart: 0,
+    loopFade: 0,
     root: event.pitch,
     tune: knob('Tune'),
     level: knob('Level') + HEADROOM_DB,

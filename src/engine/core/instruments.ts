@@ -1,4 +1,5 @@
 import { createDrumVoice, drumTail } from './drums.ts';
+import { soundAt } from './layers.ts';
 import type { PlanEvent, PlanParams, PlanSounds } from './plan.ts';
 import { createSampleVoice, samplerTail } from './sampler.ts';
 import { createVoice, synthTail, type Voice } from './synth.ts';
@@ -29,8 +30,15 @@ export const INSTRUMENTS: Record<string, Instrument> = {
   },
   sampler: {
     voice: (sampleRate, event, gate, params, sounds, skip) =>
-      createSampleVoice(sampleRate, event, gate, params, sounds?.main, skip),
-    tail: (params, events, sounds) => samplerTail(params, events, sounds?.main),
+      createSampleVoice(
+        sampleRate,
+        event,
+        gate,
+        params,
+        soundAt(sounds, 'main', event.velocity),
+        skip,
+      ),
+    tail: (params, events, sounds) => samplerTail(params, events, sounds),
     chase: true,
   },
 };

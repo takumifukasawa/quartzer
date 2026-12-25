@@ -14,14 +14,14 @@ export function SoundsDialog() {
   const device = project.devices.find(
     (d) => d.trackId === trackId && deviceDef(d.type).role === 'instrument',
   );
-  const [name, setName] = useState(() => (device && soundOf(all, device)?.name) ?? '');
+  const [name, setName] = useState(() => (device && soundOf(all, project, device)?.name) ?? '');
   const close = () => view.set({ dialog: null });
   if (!device) return null;
   const kind = deviceDef(device.type).label;
   const own = all.filter((s) => s.type === device.type);
   const known = soundNamed(own, device.type, name);
   const save = async () => {
-    if (name.trim() && (await sounds.save(name, device))) close();
+    if (name.trim() && (await sounds.save(name, project, device))) close();
   };
   return (
     <Dialog
@@ -35,7 +35,7 @@ export function SoundsDialog() {
       }
     >
       <p className="note-text">
-        {`Keeps the settings of this ${kind} for all projects. Its effects and automation are not part of it.${device.pads ? ' Nor are its WAV files.' : ''}`}
+        {`Keeps this ${kind} with its settings${device.type === 'synth' ? '' : ' and WAV files'} for all projects. Its effects and automation are not part of it.`}
       </p>
       <TextField
         aria-label="Name of the sound"

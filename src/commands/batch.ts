@@ -11,6 +11,7 @@ import { type CommandContext, type CommandDef, CommandError } from './define.ts'
 import { deviceCommands } from './device-commands.ts';
 import { generatorCommands } from './generator-commands.ts';
 import { projectCommands } from './project-commands.ts';
+import { layerCommands } from './layer-commands.ts';
 import { sampleCommands } from './sample-commands.ts';
 import { trackCommands } from './track-commands.ts';
 
@@ -21,6 +22,7 @@ export const COMMANDS = {
   ...clipCommands,
   ...deviceCommands,
   ...sampleCommands,
+  ...layerCommands,
   ...automationCommands,
   ...generatorCommands,
   ...beatCommands,

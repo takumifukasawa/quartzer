@@ -1,7 +1,8 @@
 import { createEnvelope } from '../dsp/envelope.ts';
 import { dbToGain } from '../dsp/math.ts';
 import { KERNEL, KERNEL_HALF, KERNEL_STEPS } from '../dsp/kernel.ts';
-import type { PlanEvent, PlanParams, PlanSample } from './plan.ts';
+import { soundAt } from './layers.ts';
+import type { PlanEvent, PlanParams, PlanSample, PlanSounds } from './plan.ts';
 import type { Voice } from './synth.ts';
 
 const CUT_SECONDS = 0.005;
@@ -44,6 +45,9 @@ export function createSampleVoice(
   const { first, to, length, reverse, loop } = partOf(start, sample);
   if (length <= 0) return null;
   const span = loop ? length - loop.back : length;
+  /** the end of each round blends into what comes before the loop, as far as the file has that */
+  const before = loop ? (reverse ? frames - to : first + loop.back) : 0;
+  const fade = loop ? Math.min(num(start, 'loopFade') * sample.rate, before, span) : 0;
   const oneShot = start.mode === 'one-shot';
   let position = (skip * speed(start, sample, event.pitch, num(start, 'tune'))) / sampleRate;
   let wrapped = false;
@@ -78,7 +82,8 @@ export function createSampleVoice(
   /** index in `data` of a frame of the part, or -1 */
   const indexOf = (frame: number): number => {
     let f = frame;
-    if (loop) {
+    // with a fade the two sides meet in the mix, and each runs on through the file
+    if (loop && !fade) {
       if (f >= length) f = loop.back + ((f - loop.back) % span);
       else if (wrapped && f < loop.back)
         f = length - 1 - ((((loop.back - 1 - f) % span) + span) % span);
@@ -89,7 +94,7 @@ export function createSampleVoice(
   let a = 0;
   let b = 0;
   /** the sound between two frames, without what is too high for the new rate */
-  const read = (step: number) => {
+  const read = (position: number, step: number) => {
     const near = Math.floor(position);
     if (near === position && step === 1) {
       const i = indexOf(near);
@@ -107,7 +112,7 @@ export function createSampleVoice(
     const together =
       start >= 0 &&
       indexOf(to) === start + (to - from) * next &&
-      !(loop && (to >= length || (wrapped && from < loop.back)));
+      !(loop && !fade && (to >= length || (wrapped && from < loop.back)));
     const scale = KERNEL_STEPS / wide;
     let sumA = 0;
     let sumB = 0;
@@ -139,7 +144,14 @@ export function createSampleVoice(
       for (let i = 0; i < n && !ended; i++) {
         if (!oneShot && held && left-- <= 0) release(num(params, 'release'));
         const now = fromStep + ((step - fromStep) * i) / n;
-        read(now);
+        read(position, now);
+        const over = fade > 0 ? (position - (length - fade)) / fade : 0;
+        if (over > 0) {
+          const [outA, outB] = [a, b];
+          read(position - span, now);
+          a = outA + (a - outA) * over;
+          b = outB + (b - outB) * over;
+        }
         let g = env.next() * (fromGain + ((gain - fromGain) * i) / n) * fadeIn;
         if (fadeIn < 1) fadeIn = Math.min(1, fadeIn + 1 / edge);
         if (cutAtEnd) g *= Math.min(1, (length - position) / now / edge);
@@ -165,13 +177,16 @@ export function createSampleVoice(
 export function samplerTail(
   params: PlanParams,
   events: readonly PlanEvent[],
-  sample?: PlanSample,
+  sounds?: PlanSounds,
 ): number {
-  if (!sample) return 0;
+  if (!sounds?.main) return 0;
   if (params.mode !== 'one-shot') return num(params, 'release') + 0.01;
-  const { length } = partOf(params, sample);
   let longest = 0;
-  for (const e of events)
+  for (const e of events) {
+    const sample = soundAt(sounds, 'main', e.velocity);
+    if (!sample) continue;
+    const { length } = partOf(params, sample);
     longest = Math.max(longest, length / speed(params, sample, e.pitch, num(params, 'tune')));
+  }
   return Math.max(0, longest) + 0.01;
 }

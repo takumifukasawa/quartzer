@@ -1,6 +1,6 @@
 import { base64Length, fromBase64, isBase64, toBase64 } from './base64.ts';
 import type { Problem } from './problems.ts';
-import type { Device, Project, Sample } from './schema.ts';
+import type { Device, Layer, Project, Sample } from './schema.ts';
 
 /** Sounds live inside the project, so one file is the whole song; these limits keep it usable. */
 export const MAX_SAMPLE_SECONDS = 60;
@@ -43,11 +43,41 @@ export function sampleProblem(s: Sample): string | null {
 export const sampleDataProblem = (s: Pick<Sample, 'data'>): string | null =>
   isBase64(s.data) ? null : 'data is not base64';
 
-/** Ids of the sounds a device plays. */
-export const samplesOf = (d: Pick<Device, 'sampleId' | 'pads'>): string[] => [
-  ...(d.sampleId === undefined ? [] : [d.sampleId]),
-  ...Object.values(d.pads ?? {}),
+/** the loudest velocity, 127, always belongs to the sound the layers are added to */
+export const MAX_UP_TO = 126;
+export const sameSlot = (l: Pick<Layer, 'piece'>, piece: Layer['piece']): boolean =>
+  l.piece === piece;
+
+/** A slot is `main` (a sampler) or a drum; a layer of it is `kick@60`. */
+export const slotName = (key: string): string => key.split('@')[0] as string;
+export const upToOf = (key: string): number | null => {
+  const at = key.indexOf('@');
+  return at < 0 ? null : Number(key.slice(at + 1));
+};
+
+type WithSounds = Pick<Device, 'sampleId' | 'pads' | 'layers'>;
+/** Slots and the ids of their sounds, the layers after what they are added to. */
+export const slotsOf = (d: WithSounds): [slot: string, sampleId: string][] => [
+  ...(d.sampleId === undefined ? [] : [['main', d.sampleId] as [string, string]]),
+  ...Object.entries(d.pads ?? {}),
+  ...(d.layers ?? []).map((l): [string, string] => [`${l.piece ?? 'main'}@${l.upTo}`, l.sampleId]),
 ];
+/** Ids of the sounds a device plays. */
+export const samplesOf = (d: WithSounds): string[] => slotsOf(d).map(([, id]) => id);
+
+/** What is wrong with the layers of a device, or null. */
+function layersProblem(d: Device): string | null {
+  const seen = new Set<string>();
+  for (const { piece, upTo, sampleId } of d.layers ?? []) {
+    if ((piece ? d.pads?.[piece] : d.sampleId) === undefined)
+      return `a layer of "${piece ?? 'main'}" needs a recorded sound there`;
+    for (const key of [`${piece}@${upTo}`, `${piece}/${sampleId}`]) {
+      if (seen.has(key)) return 'two layers have the same velocity or the same sound';
+      seen.add(key);
+    }
+  }
+  return null;
+}
 
 export function samplesProblems(p: Pick<Project, 'samples' | 'devices'>): Problem[] {
   const out: Problem[] = [];
@@ -75,6 +105,8 @@ export function samplesProblems(p: Pick<Project, 'samples' | 'devices'>): Proble
       out.push({ code: 'conflict', path, targetId: d.id, message: 'only a sampler has a sample' });
     if (d.pads && d.type !== 'drums')
       out.push({ code: 'conflict', path, targetId: d.id, message: 'only drums have pads' });
+    const layers = layersProblem(d);
+    if (layers) out.push({ code: 'conflict', path, targetId: d.id, message: layers });
     for (const id of samplesOf(d))
       if (!p.samples.some((s) => s.id === id))
         out.push({

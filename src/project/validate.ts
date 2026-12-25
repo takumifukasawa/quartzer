@@ -183,19 +183,29 @@ export function validateProject(data: unknown): Result<Project> {
 
 /** version n to n + 1; add an entry when SCHEMA_VERSION goes up */
 export type Migration = (data: Record<string, unknown>) => Record<string, unknown>;
+/** gives devices of these types parameters they did not have */
+const addParam = (
+  data: Record<string, unknown>,
+  types: readonly string[],
+  added: Record<string, unknown>,
+) => {
+  const add = (d: unknown) => {
+    const { type, params } = (d ?? {}) as { type?: unknown; params?: unknown };
+    if (!types.includes(String(type)) || typeof params !== 'object') return d;
+    return { ...(d as object), params: { ...added, ...params } };
+  };
+  return Array.isArray(data.devices) ? { ...data, devices: data.devices.map(add) } : data;
+};
 export const MIGRATIONS: Readonly<Record<number, Migration>> = {
   // tempo sync came to these devices
-  1: (data) => {
-    const types = ['delay', 'pingpong', 'flanger', 'phaser', 'tremolo', 'autofilter'];
-    const add = (d: unknown) => {
-      const { type, params } = (d ?? {}) as { type?: unknown; params?: unknown };
-      if (!types.includes(String(type)) || typeof params !== 'object') return d;
-      return { ...(d as object), params: { sync: 'off', ...params } };
-    };
-    return Array.isArray(data.devices) ? { ...data, devices: data.devices.map(add) } : data;
-  },
+  1: (data) =>
+    addParam(data, ['delay', 'pingpong', 'flanger', 'phaser', 'tremolo', 'autofilter'], {
+      sync: 'off',
+    }),
   // recorded sounds
   2: (data) => ({ samples: [], ...data }),
+  // the sampler's loop fade
+  3: (data) => addParam(data, ['sampler'], { loopFade: 0 }),
 };
 
 export function migrate(

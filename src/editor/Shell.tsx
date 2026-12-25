@@ -8,6 +8,7 @@ import { PianoRoll } from './bottom/PianoRoll.tsx';
 import { EditsDialog } from './dialogs/EditsDialog.tsx';
 import { ExportDialog } from './dialogs/ExportDialog.tsx';
 import { LeaveUnsaved } from './dialogs/LeaveUnsaved.tsx';
+import { MicrophoneDialog } from './dialogs/MicrophoneDialog.tsx';
 import { MidiDialog } from './dialogs/MidiDialog.tsx';
 import { ProblemList } from './dialogs/ProblemList.tsx';
 import { FileConflict } from './dialogs/FileConflict.tsx';
@@ -159,6 +160,7 @@ export function Shell({ first }: { first: boolean }) {
       {dialog === 'edits' && <EditsDialog />}
       {dialog === 'midi' && <MidiDialog />}
       {dialog === 'sounds' && <SoundsDialog />}
+      {dialog === 'microphone' && <MicrophoneDialog />}
     </MeterProvider>
   );
 }

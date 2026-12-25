@@ -5,6 +5,7 @@ import { createNoise, waveSample } from '../dsp/oscillator.ts';
 import { KITS, type Layer } from './drum-kits.ts';
 import { KIT_GAINS } from './drum-levels.ts';
 import { createDrumSampleVoice, drumSampleSeconds } from './drum-samples.ts';
+import { soundAt } from './layers.ts';
 import type { PlanEvent, PlanParams, PlanSounds } from './plan.ts';
 import type { Voice } from './synth.ts';
 
@@ -102,7 +103,7 @@ export function createDrumVoice(
   if (!piece) return null;
   // a closed hat ends an open one, and every other piece only itself
   const choke = piece === 'openHat' || piece === 'closedHat' ? 'hat' : piece;
-  const sample = sounds?.[piece];
+  const sample = soundAt(sounds, piece, event.velocity);
   if (sample) {
     const voice = createDrumSampleVoice(sampleRate, event, params, piece, sample);
     return voice && { ...voice, choke };
@@ -172,17 +173,15 @@ export function drumTail(
   sounds?: PlanSounds,
 ): number {
   const pieces = new Set<DrumPiece>();
+  let longest = 0;
   for (const e of events) {
     const piece = drumAt(e.pitch)?.id;
-    if (piece) pieces.add(piece);
+    if (!piece) continue;
+    const sample = soundAt(sounds, piece, e.velocity);
+    if (sample) longest = Math.max(longest, drumSampleSeconds(params, piece, sample));
+    else pieces.add(piece);
   }
-  let longest = 0;
   for (const piece of pieces) {
-    const sample = sounds?.[piece];
-    if (sample) {
-      longest = Math.max(longest, drumSampleSeconds(params, piece, sample));
-      continue;
-    }
     const { layers } = KITS[params.kit as DrumKit][piece];
     const decay = Math.max(1, params[drumParam(piece, 'Decay')] as number);
     for (const l of layers)

@@ -16,6 +16,7 @@ import { IconButton, Icons, Menu, ParamKnob, Select, Toggle } from '../kit/index
 import { graphOf } from './device-curves.ts';
 import { DrumPads } from './DrumPads.tsx';
 import { DeviceGraph } from './DeviceGraph.tsx';
+import { LayerList } from './LayerList.tsx';
 import { PadSampleButton, PadWave } from './PadSample.tsx';
 import { SampleButton, SampleView } from './SampleView.tsx';
 import { SoundMenu } from './SoundMenu.tsx';
@@ -180,11 +181,8 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                 {Icons.power}
               </Toggle>
               <h3 title={def.description}>{def.label}</h3>
-              {d.type === 'sampler' ? (
-                <SampleButton device={d} />
-              ) : (
-                def.role === 'instrument' && <SoundMenu device={d} />
-              )}
+              {d.type === 'sampler' && <SampleButton device={d} />}
+              {def.role === 'instrument' && <SoundMenu device={d} />}
               <span className="spacer" />
               {index >= 0 && (
                 <>
@@ -251,6 +249,8 @@ export function DevicePanel({ trackId }: { trackId: string }) {
                   </div>
                 );
               })}
+              {d.type === 'drums' && <LayerList device={d} piece={piece} />}
+              {d.type === 'sampler' && <LayerList device={d} />}
             </div>
           </section>
         );

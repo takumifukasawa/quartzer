@@ -692,3 +692,25 @@
 .drum-pads button.drum-pad[data-recorded] small {
   color: var(--vn-accent);
 }
+.device-group.layers {
+  width: 220px;
+  grid-template-rows: 18px auto;
+}
+.layers ul {
+  display: grid;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.layers li {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 4px;
+}
+.layers .layer-top {
+  color: var(--vn-text-muted);
+  font-family: var(--q-mono);
+  text-align: center;
+}

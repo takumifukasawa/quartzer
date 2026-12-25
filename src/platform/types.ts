@@ -1,5 +1,5 @@
 import type { DeviceType, ParamValue } from '../project/params.ts';
-import type { Project } from '../project/schema.ts';
+import type { Project, Sample } from '../project/schema.ts';
 
 /** A project as kept by the app itself. `stamp` changes with every write. */
 export type StoredProject = { project: Project; savedAt: number; stamp: string };
@@ -12,7 +12,13 @@ export type StoredSound = {
   type: DeviceType;
   params: Record<string, ParamValue>;
   savedAt: number;
+  /** its recorded sounds by slot (`main` or a drum); older ones do not say whether they had any */
+  files?: Record<string, SoundFile>;
 };
+/** A recorded sound without its data; `hash` tells whether two are the same. */
+export type SoundFile = Omit<Sample, 'id' | 'data'> & { hash: string };
+/** base64 by slot */
+export type SoundData = Record<string, string>;
 
 /** A project file on disk. `text` is exactly what it holds. */
 export type DiskFile = { path: string; text: string };
@@ -55,8 +61,10 @@ export type Platform = {
   ) => Promise<{ ok: true; stamp: string } | { ok: false; other: StoredProject }>;
   sounds: {
     list: () => Promise<StoredSound[]>;
+    /** the recorded sounds of one: they can be large, so `list` leaves them out */
+    data: (id: string) => Promise<SoundData>;
     /** adds it, or replaces the one with its id */
-    put: (sound: StoredSound) => Promise<void>;
+    put: (sound: StoredSound, data: SoundData) => Promise<void>;
     remove: (id: string) => Promise<void>;
   };
   /** asks the person for a file; null when they choose none */

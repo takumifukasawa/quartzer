@@ -165,3 +165,6 @@
   align-items: center;
   justify-content: space-between;
 }
+.input-level {
+  width: 100%;
+}
