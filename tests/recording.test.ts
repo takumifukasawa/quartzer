@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { compile } from '../src/engine/compile.ts';
 import { createEngine } from '../src/engine/core/engine.ts';
 import { quantizeNotes } from '../src/editor/bottom/quantize.ts';
@@ -126,11 +126,14 @@ function recording(p: Project, more: { cursor?: number; loop?: number; countIn?:
   const clips = () => session.current().clips.filter((c) => c.trackId === 'lead');
   return { session, view, recorder, note, clips };
 }
-/** within 5 ticks: the clock of the test runs on between two calls */
-const near = (v: number) => expect.closeTo(v, -1) as unknown as number;
+/** within half a tick */
+const near = (v: number) => expect.closeTo(v, 0) as unknown as number;
 
 describe('recorder', () => {
-  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  // only the test moves the clock: on a busy machine the real one runs on between two calls
+  beforeEach(() => void vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] }));
+  afterEach(() => void vi.useRealTimers());
+  const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms);
 
   it('puts notes where they were heard, as one undo step, and selects them', async () => {
     const r = recording(project('loop'));
