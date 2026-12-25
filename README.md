@@ -184,3 +184,7 @@ npm run test:e2e     # 本番ビルドと dev サーバーを Chrome で操作�
 ## 文書
 
 [docs/README.md](docs/README.md) に一覧がある。
+
+## ライセンス
+
+[MIT License](LICENSE)

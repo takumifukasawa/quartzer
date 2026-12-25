@@ -2,6 +2,7 @@
   "name": "quartzer",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "main": "dist-desktop/main.cjs",
   "description": "Browser-based sound authoring for game SFX and music, editable by hand and by agents.",
