@@ -28,3 +28,9 @@
 - 症状: `harness check` や操作テストの間、Electron のウィンドウが作業中の画面に重なる
 - 原因: `showInactive()` はフォーカスを奪わないが、ウィンドウは手前に出る。macOS では起動するだけでも前面に来ることがある
 - 対処 / 再発したら: Electron を自動で起動するときは必ず `QUARTZER_TEST=1` を付ける。ウィンドウも Dock のアイコンも出ない（`src/desktop/main.ts` の `hidden`）。撮影もそのままできる
+
+## 2026-12-25 単体テストが全体検査のときだけ、たまに 1 件落ちる
+
+- 症状: `tests/recording.test.ts` の録音位置のテストが、`harness check` や commit のときだけ落ちる。単独で回すと通る
+- 原因: テストと製品のコードが別々に `performance.now()` を読み、その間に処理が割り込まれると差が許容（約 2.6 ms）を超える。load が 50 を超えると起きた
+- 対処 / 再発したら: 時刻を比べるテストは `vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] })` で時計を止める。許容を広げない。全体検査の出力はファイルに残す（`tail` で切ると、落ちた項目の名前が分からなくなる）
