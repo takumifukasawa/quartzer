@@ -23,8 +23,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check:design": "node scripts/check-design-portable.mjs",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:design && npm run test"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {
     "@fontsource/geist": "^5.3.1",

@@ -1,6 +1,6 @@
 # Quartzer のデザインの差分
 
-共通の規則は [guidelines/](guidelines/README.md)。ここには Quartzer だけの値と、規則から外れる点を書く。
+共通の規則は [vernia-ui の guidelines](https://github.com/takumifukasawa/vernia-ui/blob/main/guidelines/README.md)。ここには Quartzer だけの値と、規則から外れる点を書く。
 
 ## 目指す見た目
 
