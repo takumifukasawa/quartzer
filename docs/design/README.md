@@ -1,8 +1,9 @@
 # デザインガイドライン
 
-| 場所                                | 中身                                                                                         |
-| ----------------------------------- | -------------------------------------------------------------------------------------------- |
-| [guidelines/](guidelines/README.md) | プロジェクトによらない見た目と操作の規則。render-riff と共通で、内容を変えずにコピーしている |
-| [quartzer.md](quartzer.md)          | Quartzer だけの値と、共通の規則からの差分                                                    |
+| 場所                       | 中身                                      |
+| -------------------------- | ----------------------------------------- |
+| [quartzer.md](quartzer.md) | Quartzer だけの値と、共通の規則からの差分 |
 
-`guidelines/` に Quartzer の名前やパスを書かない（`npm run check:design` が確かめる）。共通の規則を変えたいときは render-riff 側と揃える。
+プロジェクトによらない見た目と操作の共通の規則は `node_modules/vernia-ui/guidelines/`（入れた vernia-ui のバージョンと同じ内容）にある。入口はその `README.md` で、GitHub では https://github.com/takumifukasawa/vernia-ui/tree/main/guidelines を読む。
+
+共通の規則を変えたいときは vernia-ui を直し、このリポジトリにはコピーを作らない。

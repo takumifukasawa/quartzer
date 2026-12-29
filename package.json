@@ -23,8 +23,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check:design": "node scripts/check-design-portable.mjs",
-    "check": "npm run format:check && npm run lint && npm run typecheck && npm run check:design && npm run test"
+    "check": "npm run format:check && npm run lint && npm run typecheck && npm run test"
   },
   "dependencies": {
     "@fontsource/geist": "^5.3.1",
@@ -33,7 +32,7 @@
     "immer": "^11.2.26",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "vernia-ui": "^0.5.0",
+    "vernia-ui": "^0.5.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

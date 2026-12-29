@@ -42,7 +42,6 @@
 check fast related "npx prettier --check --ignore-unknown" "format" "npx prettier --check . || { echo '直し方: npm run format'; exit 1; }"
 check fast "lint"      "npm run -s lint"
 check fast "typecheck" "npm run -s typecheck"
-check fast "design guidelines are portable" "npm run -s check:design"
 # 層の依存の向き（tests/layers.test.ts）もここで落ちる。規則は docs/architecture.md
 check fast "unit" "npm test"
 # 固定のポート 5211 と 5212 を使うので serial
